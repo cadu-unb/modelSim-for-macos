@@ -38,6 +38,10 @@ Como ficou no plano:
 - Modo **Synthesized** (sintetizado): o GHDL sintetiza (`ghdl synth --out=raw-vhdl`) e o resultado passa pelo mesmo tradutor. Fase 05·05. Viabilidade conferida no GHDL 5.0.1 com `case`, `generate`, hierarquia e contador.
 - A escolha aparece no diálogo de exportação, com o que cada modo aceita e produz; o modo usado é citado no Transcript e no arquivo gravado. Fases 05·04 e 05·06.
 
+📝 **Confirmação (2026-12-10):** a anotação "[User] - A;" acima foi escrita antes; perguntado de novo, o usuário confirmou **C** (dois modos). O plano não muda.
+
 💡 Interpretação do planejador sobre "ignorar o case e o generate": o modo fiel **recusa** o projeto que tem essas construções, listando arquivo e linha, e sugere o modo sintetizado; ele não exporta pulando os trechos, porque o circuito simularia diferente do VHDL sem avisar.
 
 [⬆️ Voltar ao índice](#indice)
+
+
