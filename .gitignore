@@ -3,3 +3,4 @@ out/
 dist/
 .vhdlsim/
 .DS_Store
+.claude/
