@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, cpSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, cpSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compileFiles } from '../../src/main/ghdl/compile'
@@ -7,6 +7,7 @@ import { parseDiagnostics } from '../../src/main/ghdl/diagnostics'
 import type { LogFn } from '../../src/main/ghdl/process'
 import { simulate } from '../../src/main/ghdl/simulate'
 import { findGhdl } from '../../src/main/ghdl/toolchain'
+import { PERF_ENV } from '@shared/contract'
 import { parseVcd } from '@shared/waveform/vcd'
 
 describe('parseDiagnostics', () => {
@@ -53,6 +54,48 @@ describe.skipIf(!ghdl)('GHDL integration', () => {
     const r = await simulate(dir, 'counter_tb', 'all', '08', log)
     expect(r.ok).toBe(true)
     expect(logs.join('\n')).toMatch(/Simulation finished/)
+  })
+
+  it('logs perf lines only with time measurement on', async () => {
+    const files = [join(dir, 'counter.vhd'), join(dir, 'counter_tb.vhd')]
+    const perfLines = async () => {
+      logs.length = 0
+      await compileFiles(dir, files, '08', log)
+      await simulate(dir, 'counter_tb', 1_000_000_000, '08', log)
+      return logs.filter((l) => l.startsWith('perf:'))
+    }
+    expect(await perfLines()).toEqual([])
+    process.env[PERF_ENV] = '1'
+    try {
+      const lines = await perfLines()
+      expect(lines).toHaveLength(2)
+      expect(lines[0]).toMatch(/^perf: compile [\d.]+ ms \(2 files\)$/)
+      expect(lines[1]).toMatch(/^perf: elaborate [\d.]+ ms · run [\d.]+ ms$/)
+    } finally {
+      delete process.env[PERF_ENV]
+    }
+  })
+
+  it('does not elaborate again when only the stop time changes', async () => {
+    const exe = join(dir, '.vhdlsim', 'work-08', 'counter_tb.sim')
+    const first = await simulate(dir, 'counter_tb', 100_000_000, '08', log)
+    const elaboratedAt = statSync(exe).mtimeMs
+    logs.length = 0
+    const second = await simulate(dir, 'counter_tb', 200_000_000, '08', log)
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    expect(statSync(exe).mtimeMs).toBe(elaboratedAt)
+    expect(logs.slice(0, 2)).toEqual(['vsim work.counter_tb', 'run 200 ns'])
+  })
+
+  it('elaborates again after a new compilation', async () => {
+    const exe = join(dir, '.vhdlsim', 'work-08', 'counter_tb.sim')
+    const before = statSync(exe).mtimeMs
+    const c = await compileFiles(dir, [join(dir, 'counter.vhd'), join(dir, 'counter_tb.vhd')], '08', log)
+    expect(c.ok).toBe(true)
+    const r = await simulate(dir, 'counter_tb', 100_000_000, '08', log)
+    expect(r.ok).toBe(true)
+    expect(statSync(exe).mtimeMs).not.toBe(before)
   })
 
   it('reports syntax errors with file and line', async () => {

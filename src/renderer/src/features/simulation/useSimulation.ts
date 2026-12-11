@@ -2,16 +2,21 @@
  * Compile → simulate → load waveform. Owns the simulation state (time, busy flag, last VCD,
  * diagnostics) and the force commands; talks to GHDL through the api service.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { EntityInfo, Diagnostic, ProjectFile, Std } from '@shared/project'
 import { addForce, describeForce, parseForce, removeForces, unwrapForcedVcd, type ForceCmd } from '@shared/simulation/force'
 import { formatTime, parseTime } from '@shared/waveform/time'
-import { parseVcd, type VcdData } from '@shared/waveform/vcd'
+import type { VcdData } from '@shared/waveform/vcd'
 import { api, errorMessage } from '../../services/api'
+import { formatMs, lastMs, mark, perfEnabled, perfLog, startPerf, timeAsync } from '../../services/perf'
 import type { FileStatus } from '../project/ProjectPanel'
 import type { Log } from '../transcript/useTranscript'
+import { parseVcdAsync } from '../waveform/parseVcdAsync'
 import { itemsForData, type WaveItem } from '../waveform/waveItems'
 import { forceError, RUN_ALL_WITH_REPEAT, undrivenWarnings } from './checks'
+
+/** status bar text while a VCD is read and parsed */
+const LOADING_WAVEFORM = 'Loading waveform…'
 
 export interface SimulationDeps {
   log: Log
@@ -44,6 +49,10 @@ export function useSimulation(d: SimulationDeps) {
   const [vcd, setVcd] = useState<VcdData | null>(null)
   const [vcdTitle, setVcdTitle] = useState('')
   const { log, session } = d
+  /** number of the latest `loadVcd` call; an older call sees it changed and drops its result */
+  const loadSeq = useRef(0)
+
+  useEffect(() => void startPerf(log), [log])
 
   /** Sources changed: the next run recompiles. */
   const invalidate = () => setCompiledOk(false)
@@ -110,9 +119,25 @@ export function useSimulation(d: SimulationDeps) {
   }
 
   // ---------- waveform ----------
-  const loadVcd = async (path: string, title: string, top?: string, forced = false) => {
-    const raw = parseVcd(await api.readFile(path))
+  /**
+   * Read and parse a VCD (parsing runs in a worker) and show it in the Wave window.
+   * Returns null when a newer load started meanwhile: the stale result is dropped.
+   * The caller owns the `busy` label (`LOADING_WAVEFORM`).
+   */
+  const loadVcd = async (path: string, title: string, top?: string, forced = false): Promise<VcdData | null> => {
+    const seq = ++loadSeq.current
+    const text = await timeAsync('read', () => api.readFile(path))
+    if (seq !== loadSeq.current) return null
+    // `parse` includes starting the worker and copying the result back
+    const raw = await timeAsync('parse', () => parseVcdAsync(text))
+    if (seq !== loadSeq.current) return null
     const data = forced && top ? unwrapForcedVcd(raw, top) : raw
+    if (perfEnabled()) {
+      const bytes = new TextEncoder().encode(text).length
+      perfLog(`read ${formatMs(lastMs('read'))} ms · parse ${formatMs(lastMs('parse'))} ms (${bytes} bytes, ${data.signals.length} signals)`)
+    }
+    // the Wave window reports `first-draw` when it paints this data (see Waveform.tsx)
+    mark('first-draw')
     setVcd(data)
     setVcdTitle(title)
     session.setWaves((ws) => itemsForData(ws, data, top))
@@ -125,10 +150,15 @@ export function useSimulation(d: SimulationDeps) {
     if (!p) return
     session.setWaves([])
     log('cmd', `vsim -view ${p}`)
+    // during a compile or run the label belongs to that operation, which also clears it
+    const idle = !busy
+    if (idle) setBusy(LOADING_WAVEFORM)
     try {
       await loadVcd(p, p.split('/').pop() ?? p)
     } catch (e) {
       log('err', `Could not read VCD: ${errorMessage(e)}`)
+    } finally {
+      if (idle) setBusy(null)
     }
   }
 
@@ -164,7 +194,9 @@ export function useSimulation(d: SimulationDeps) {
     try {
       const r = await api.simulate(d.dir, top, target, std, forces)
       if (r.ok && r.vcdPath) {
+        setBusy(LOADING_WAVEFORM)
         const data = await loadVcd(r.vcdPath, `${top} — ${r.vcdPath.split('/').pop()}${r.forced ? ' (forced)' : ''}`, top, r.forced)
+        if (!data) return
         setSimTime(target === 'all' ? data.endTime * data.timescaleFs : target)
         if (target === 'all' && data.endTime === 0)
           log('warn', '** Warning: simulation ended at 0 ns — no events were scheduled (no clock/stimulus). Check the Top selection.')

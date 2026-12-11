@@ -1,9 +1,10 @@
 /** `vcom`: analyse all project files into a clean work library. */
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { CompileResult } from '@shared/contract'
+import { PERF_ENV, type CompileResult } from '@shared/contract'
 import type { Diagnostic, Std } from '@shared/project'
 import { scanUnits } from '@shared/vhdl/scan'
+import { bumpCompile } from './buildCache'
 import { parseDiagnostics } from './diagnostics'
 import { run, type LogFn } from './process'
 import { findGhdl, GHDL_MISSING_HINT, stdArgs, workDir } from './toolchain'
@@ -29,6 +30,7 @@ export function orderFiles(files: string[], read = (f: string) => readFileSync(f
 /**
  * Files that fail (e.g. a dependency not analysed yet) are retried until no more progress is
  * made, so the user never has to order files by hand. Only the final pass is reported.
+ * With time measurement on (PERF_ENV), a `perf: compile` line with the duration of all passes follows.
  */
 export async function compileFiles(projectDir: string, files: string[], std: Std, log: LogFn): Promise<CompileResult> {
   const ghdl = findGhdl()
@@ -39,7 +41,10 @@ export async function compileFiles(projectDir: string, files: string[], std: Std
   const wd = workDir(projectDir, std)
   rmSync(wd, { recursive: true, force: true })
   mkdirSync(wd, { recursive: true })
+  // the library was wiped: whatever was elaborated from it is no longer valid
+  bumpCompile(wd)
 
+  const startedAt = performance.now()
   let pending = orderFiles(files)
   const errorOut = new Map<string, string>()
   const warnOut = new Map<string, string>()
@@ -60,6 +65,7 @@ export async function compileFiles(projectDir: string, files: string[], std: Std
     }
     pending = failed
   }
+  const compileMs = performance.now() - startedAt
 
   const diagnostics: Diagnostic[] = []
   for (const f of files) {
@@ -77,5 +83,6 @@ export async function compileFiles(projectDir: string, files: string[], std: Std
   const warnings = diagnostics.filter((d) => d.severity === 'warning').length
   const ok = pending.length === 0
   log(ok ? 'ok' : 'err', `Compile ${ok ? 'finished' : 'FAILED'}: ${files.length} file(s), Errors: ${errors}, Warnings: ${warnings}`)
+  if (process.env[PERF_ENV] === '1') log('info', `perf: compile ${compileMs.toFixed(1)} ms (${files.length} files)`)
   return { ok, diagnostics, failed: pending }
 }

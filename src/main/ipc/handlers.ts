@@ -6,7 +6,7 @@ import { clipboard, ipcMain, shell, type BrowserWindow } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { INVOKE_METHODS, type Handlers } from '@shared/contract'
+import { INVOKE_METHODS, PERF_ENV, type Handlers } from '@shared/contract'
 import { compileFiles } from '../ghdl/compile'
 import { forceWrapper } from '../ghdl/forceWrapper'
 import { stopCurrent } from '../ghdl/process'
@@ -97,7 +97,7 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
     stop: () => stopCurrent(),
 
     // --- window ---
-    windowInfo: () => windowInfo(),
+    windowInfo: () => ({ ...windowInfo(), perf: process.env[PERF_ENV] === '1' }),
     appCommand: (cmd) => {
       runAppCommand(cmd)
     }

@@ -1,16 +1,18 @@
 /** Left part of the wave window: signal names (with +/− for buses) and their value at cursor C1. */
-import { useRef } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 import { formatValue } from '@shared/waveform/radix'
 import { valueAt } from '@shared/waveform/vcd'
 import { ROW_H } from './draw'
 import { isBus, type Row } from './waveItems'
+import type { WaveView } from './waveView'
 
 interface Props {
   rows: Row[]
   nameW: number
   valueW: number
   selected: number | null
-  cursor: number | null
+  /** store read by the value column to follow cursor C1 */
+  waveView: WaveView
   forced?: Set<string>
   onSelect: (row: number) => void
   onMenu: (row: number, x: number, y: number) => void
@@ -19,7 +21,28 @@ interface Props {
   onMove: (from: number, to: number) => void
 }
 
-export default function SignalList({ rows, nameW, valueW, selected, cursor, forced, onSelect, onMenu, onToggleExpand, onMove }: Props) {
+/**
+ * "Value @C1" column. It subscribes to the store by itself, so moving the cursor renders only
+ * this column and not the names beside it.
+ */
+function ValueColumn({ rows, valueW, selected, waveView, onSelect }: Pick<Props, 'rows' | 'valueW' | 'selected' | 'waveView' | 'onSelect'>) {
+  const cursor = useSyncExternalStore(waveView.subscribe, () => waveView.get().cursors[0])
+  return (
+    <div className="wave-values" style={{ width: valueW }}>
+      {rows.map((r, i) => {
+        const v = r.sig && cursor !== null ? valueAt(r.sig, cursor) : undefined
+        const text = v === undefined ? '' : r.sig!.width === 1 || r.sig!.kind === 'real' ? v.toUpperCase() : formatValue(v, r.radix)
+        return (
+          <div key={r.key} className={'wave-value' + (i === selected ? ' sel' : '')} style={{ height: ROW_H }} onMouseDown={() => onSelect(i)} title={text}>
+            {text}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export default function SignalList({ rows, nameW, valueW, selected, waveView, forced, onSelect, onMenu, onToggleExpand, onMove }: Props) {
   const dragFrom = useRef<number | null>(null)
   return (
     <div style={{ height: rows.length * ROW_H + ROW_H, display: 'flex' }}>
@@ -67,17 +90,7 @@ export default function SignalList({ rows, nameW, valueW, selected, cursor, forc
           )
         })}
       </div>
-      <div className="wave-values" style={{ width: valueW }}>
-        {rows.map((r, i) => {
-          const v = r.sig && cursor !== null ? valueAt(r.sig, cursor) : undefined
-          const text = v === undefined ? '' : r.sig!.width === 1 || r.sig!.kind === 'real' ? v.toUpperCase() : formatValue(v, r.radix)
-          return (
-            <div key={r.key} className={'wave-value' + (i === selected ? ' sel' : '')} style={{ height: ROW_H }} onMouseDown={() => onSelect(i)} title={text}>
-              {text}
-            </div>
-          )
-        })}
-      </div>
+      <ValueColumn rows={rows} valueW={valueW} selected={selected} waveView={waveView} onSelect={onSelect} />
     </div>
   )
 }

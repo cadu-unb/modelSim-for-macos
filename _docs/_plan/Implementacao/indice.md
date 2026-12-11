@@ -11,11 +11,11 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | 01 Casca da janela | [01](Bloco_01/Fase_01.md) | Janela sem moldura nativa fora do macOS e barra de título própria | aprovada com ressalvas | nada |
 | | [02](Bloco_01/Fase_02.md) | Modelo único de menu e barra de menus própria | aprovada com ressalvas | 01·01 |
 | | [03](Bloco_01/Fase_03.md) | Identidade visual (fontes, ícones, controles) | aprovada com ressalvas | 01·02 |
-| 02 Fluidez | [01](Bloco_02/Fase_01.md) | Medir onde o tempo é gasto | pendente | 01·01 |
-| | [02](Bloco_02/Fase_02.md) | Onda sem re-renderizar o React a cada movimento | pendente | 02·01 |
-| | [03](Bloco_02/Fase_03.md) | Não elaborar de novo quando nada mudou | pendente | nada |
-| | [04](Bloco_02/Fase_04.md) | Analisar o VCD fora da thread da interface | pendente | nada |
-| | [05](Bloco_02/Fase_05.md) | Transcript em lote e sem pintar o que não aparece | pendente | nada |
+| 02 Fluidez | [01](Bloco_02/Fase_01.md) | Medir onde o tempo é gasto | aprovada com ressalvas | 01·01 |
+| | [02](Bloco_02/Fase_02.md) | Onda sem re-renderizar o React a cada movimento | aprovada com ressalvas | 02·01 |
+| | [03](Bloco_02/Fase_03.md) | Não elaborar de novo quando nada mudou | aprovada | nada |
+| | [04](Bloco_02/Fase_04.md) | Analisar o VCD fora da thread da interface | aprovada com ressalvas | nada |
+| | [05](Bloco_02/Fase_05.md) | Transcript em lote e sem pintar o que não aparece | aprovada | nada |
 | 03 Janela de ondas | [01](Bloco_03/Fase_01.md) | Divisores na onda e lista de itens com tipos | pendente | nada |
 | | [02](Bloco_03/Fase_02.md) | Seleção múltipla na lista de sinais | pendente | 03·01 |
 | | [03](Bloco_03/Fase_03.md) | Grupos de sinais | pendente | 03·02 |

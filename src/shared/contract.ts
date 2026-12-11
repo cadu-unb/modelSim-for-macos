@@ -45,7 +45,12 @@ export interface WindowInfo {
   /** true when the window has no system frame and the interface draws the window controls */
   customFrame: boolean
   maximized: boolean
+  /** true when time measurement is on (see PERF_ENV); `perf:` lines then go to the Transcript */
+  perf?: boolean
 }
+
+/** Environment variable that turns time measurement on when set to `1`. Off by default. */
+export const PERF_ENV = 'VHDLSIM_PERF'
 
 export interface CompileResult {
   ok: boolean

@@ -144,7 +144,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* transcript */
 .transcript { display: flex; flex-direction: column; height: 100%; background: #141517; }
 .transcript-body { flex: 1; overflow: auto; font-family: var(--font-mono); font-size: 12px; padding: 4px 8px; user-select: text; }
-.tl { white-space: pre-wrap; word-break: break-all; line-height: 1.45; }
+/* content-visibility skips layout and paint of off-screen lines; 1.45em is one unwrapped line (the line-height) */
+.tl { white-space: pre-wrap; word-break: break-all; line-height: 1.45; content-visibility: auto; contain-intrinsic-size: auto none auto 1.45em; }
 .tl.cmd { color: #9cdcfe; }
 .tl.out { color: #d8d9dc; }
 .tl.info { color: #a0a4ab; }

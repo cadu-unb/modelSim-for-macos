@@ -21,12 +21,26 @@ export default function Transcript({ lines, prompt, onCommand, onJump }: Props) 
   const [input, setInput] = useState('')
   const [hist, setHist] = useState<string[]>([])
   const [hi, setHi] = useState(-1)
+  const contentRef = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
 
   useEffect(() => {
     const el = ref.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
   }, [lines])
+
+  // Off-screen lines are laid out with an estimated height (content-visibility in styles.css) and
+  // grow when painted, after the effect above has run: follow the real height to stay at the end
+  useEffect(() => {
+    const el = ref.current
+    const content = contentRef.current
+    if (!el || !content) return
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight
+    })
+    ro.observe(content)
+    return () => ro.disconnect()
+  }, [])
 
   return (
     <div className="transcript">
@@ -39,19 +53,21 @@ export default function Transcript({ lines, prompt, onCommand, onJump }: Props) 
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 20
         }}
       >
-        {lines.map((l) => {
-          const m = l.text.match(LOC_RE)
-          return (
-            <div
-              key={l.id}
-              className={'tl ' + l.kind + (m ? ' link' : '')}
-              onClick={m ? () => onJump(m[1], Number(m[2]), Number(m[3])) : undefined}
-              title={m ? 'Click to open at this line' : undefined}
-            >
-              {l.kind === 'cmd' ? `${prompt} ${l.text}` : l.kind === 'out' || l.kind === 'info' ? `# ${l.text}` : `# ${l.text}`}
-            </div>
-          )
-        })}
+        <div ref={contentRef}>
+          {lines.map((l) => {
+            const m = l.text.match(LOC_RE)
+            return (
+              <div
+                key={l.id}
+                className={'tl ' + l.kind + (m ? ' link' : '')}
+                onClick={m ? () => onJump(m[1], Number(m[2]), Number(m[3])) : undefined}
+                title={m ? 'Click to open at this line' : undefined}
+              >
+                {l.kind === 'cmd' ? `${prompt} ${l.text}` : l.kind === 'out' || l.kind === 'info' ? `# ${l.text}` : `# ${l.text}`}
+              </div>
+            )
+          })}
+        </div>
       </div>
       <form
         className="transcript-input"
