@@ -34,8 +34,40 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [04](Bloco_05/Fase_04.md) | Exportar para o vibesim pela interface (modo fiel) | pendente | 05·02, 01·02 |
 | | [05](Bloco_05/Fase_05.md) | Síntese pelo GHDL e tradução do resultado | pendente | 05·03 |
 | | [06](Bloco_05/Fase_06.md) | Dois modos de exportação, com a diferença clara para o usuário | pendente | 05·04, 05·05 |
+| 06 Arremates | [01](Bloco_06/Fase_01.md) | Pendências dos blocos 01 e 02 | pendente | nada |
 
-Ordem sugerida: blocos 01, 02, 03, 04, 05. O Bloco 05 · Fase 01 não depende de nada e pode ser feito a qualquer momento.
+Ordem em revisão: ver a seção seguinte. O Bloco 05 e o Bloco 06 não dependem de nenhum outro bloco pendente.
+
+## Revisão do plano (2026-12-10, depois dos blocos 01 e 02)
+
+Decisões abertas desta revisão: D2 a D5 em [`_duvidas/2026-12-10-versao-melhorada.md`](../_duvidas/2026-12-10-versao-melhorada.md).
+
+### O que os dois blocos mostraram
+
+| Achado | Evidência | O que muda no plano |
+|---|---|---|
+| O gargalo de fluidez era o código, não a placa de vídeo | 1 render do React por movimento do mouse (hoje 0); ganho do `GALLIUM_DRIVER=d3d12` dentro do ruído | a orientação sobre placa de vídeo não vai para o README; fica só no manual, como teste opcional |
+| Ninguém avaliou a aparência | os vereditos conferem texto e números; a captura de 2026-12-10 mostra nomes cortados no painel de arquivos e colunas mal distribuídas | decisão D3 (desenho aprovado antes de mais telas) |
+| O plano errou escopo e checklist | 01·03 voltou parcial (arquivo fora do "Pode mexer", ícones em pasta proibida pelas camadas); 02·05 reprovou por um item do Pedido sem linha no checklist | regras de escrita abaixo |
+| O smoke interfere com quem está usando o computador | duas vezes gravou teclas do usuário em `examples/counter/counter.vhd` | regra de cópia temporária (já no perfil do projeto) e decisão D4 (tela virtual) |
+| Interface sem teste de regressão | a falha de rolagem do Transcript só apareceu por uma sonda manual do verificador | decisão D4 (roteiros de interface) |
+| Pendências pequenas se acumulam | `Ctrl+W`, tecla segurada, erro de sessão no terminal, documento de arquitetura desatualizado | Bloco 06 · Fase 01 |
+| Nada foi testado em macOS | menu View e recuo da barra de título mudaram no Mac sem conferência | decisão D5 |
+| Pintura de onda grande continua lenta | cerca de 30 ms por pintura com arquivo de ondas de 78 MB | entra na reescrita do Bloco 03 |
+
+### Regras de escrita das fases daqui em diante
+
+1. Todo comportamento descrito no Pedido tem uma linha no checklist; se não der para conferir por comando, a linha diz como conferir.
+2. "Pode mexer" lista pastas, não arquivos soltos, e "Não mexer" diz o que é proibido; arquivo vizinho necessário não deve travar a fase.
+3. Fase que cria arquivo compartilhado entre `app/` e `features/` usa `src/renderer/src/ui/`.
+4. Fase de interface termina com uma captura de tela anexada ao relatório, para o usuário ver.
+5. Smoke sempre sobre cópia temporária do projeto de exemplo.
+
+### O que será reescrito depois das decisões
+
+- **Bloco 03 (janela de ondas):** as 8 fases mexem repetidamente em `Waveform.tsx`, `draw.ts` e `SignalList.tsx`. Antes de rodar, será reorganizado: uma fase de fundação primeiro (tabela de alturas de linha, seleção múltipla, lista de cursores, pintura que resume trechos densos em ondas grandes) e as funções depois, cada uma menor. Depende de D3, porque o desenho define onde ficam painel de cursores, busca e grupos.
+- **Bloco 04 (janelas do ModelSim):** a disposição das abas laterais e do painel Objects segue o desenho escolhido em D3.
+- **Bloco 05 (exportar `.vsim`):** sem mudança; é o candidato a próximo bloco (D2).
 
 ## Diagnóstico da interface atual
 
