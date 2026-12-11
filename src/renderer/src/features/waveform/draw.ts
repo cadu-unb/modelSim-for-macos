@@ -5,6 +5,7 @@
 import { formatValue } from '@shared/waveform/radix'
 import { formatTime } from '@shared/waveform/time'
 import { changeIndexAt } from '@shared/waveform/vcd'
+import { MONO_FONT } from './theme'
 import { rulerStep, type View } from './timeAxis'
 import type { Row } from './waveItems'
 
@@ -86,7 +87,7 @@ export function drawWaves(scene: WaveScene) {
   // ruler + grid
   // ticks are whole multiples of the VCD time unit (no sub-unit labels like 0.6000000001 fs)
   const step = rulerStep(view, ts)
-  r.font = '11px Menlo, monospace'
+  r.font = '11px ' + MONO_FONT
   r.textBaseline = 'top'
   g.strokeStyle = C.grid
   g.lineWidth = 1
@@ -111,7 +112,7 @@ export function drawWaves(scene: WaveScene) {
   }
 
   // rows
-  g.font = '12px Menlo, monospace'
+  g.font = '12px ' + MONO_FONT
   g.textBaseline = 'middle'
   const first = Math.floor(scrollTop / ROW_H)
   const last = Math.min(rows.length - 1, Math.ceil((scrollTop + H) / ROW_H))
@@ -247,7 +248,7 @@ export function drawWaves(scene: WaveScene) {
     g.lineTo(x, H)
     g.stroke()
     const label = formatTime(t * ts)
-    r.font = 'bold 11px Menlo, monospace'
+    r.font = 'bold 11px ' + MONO_FONT
     const tw = r.measureText(label).width + 8
     const bx = Math.min(Math.max(0, x - tw / 2), W - tw)
     r.fillStyle = color

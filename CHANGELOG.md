@@ -8,19 +8,20 @@ Comandos de commit prontos, para colar no terminal do Ubuntu (o commit é feito 
 
 Em ordem de execução: o que deve ser commitado primeiro está no topo.
 
-### Projeta a versão melhorada e prepara o fork para o WSL
-Planejamento escrito (5 blocos, 26 fases) e README refeito para o fork. Cole:
+### Implementa o bloco 01 (casca da janela)
+Janela sem a moldura do sistema, menus próprios e visual para Linux; três fases aprovadas com ressalvas. Cole:
 
 ```bash
-git add CHANGELOG.md README.md .gitignore _docs/_plan
+git add CHANGELOG.md src/main/app src/main/ipc/handlers.ts src/preload/index.ts src/renderer/src src/shared/contract.ts src/shared/menu.ts tests/main/windowSize.test.ts tests/shared/menu.test.ts _docs/README.md _docs/documentos _docs/_plan
 git commit -F - <<'EOF'
-plan: projeta a versão melhorada e prepara o fork para o WSL
+feat: implementa o bloco 01 (casca da janela)
 
-- plano em _docs/_plan: 5 blocos e 26 fases (janela, fluidez, ondas, janelas do ModelSim, exportação .vsim)
-- decisão registrada: exportação para o vibesim com dois modos, fiel e sintetizado
-- README refeito para o fork: créditos ao autor original e instalação no Ubuntu sob WSL2
-- .gitignore passa a ignorar .claude/
-- CHANGELOG criado
+- janela sem moldura fora do macOS, com barra de título e botões de janela próprios
+- tamanho inicial limitado a 90% da menor tela
+- barra de menus desenhada no app, a partir de um modelo único de menu; atalhos tratados na interface
+- fontes e ícones SVG para Linux, sem emoji e sem símbolos do macOS nas dicas
+- manual de uso iniciado em _docs (janela e menus)
+- retornos e verificações do bloco em _docs/_plan
 EOF
 git push origin main
 ```
@@ -29,7 +30,6 @@ git push origin main
 
 Cada bloco vira uma entrada em "Pendentes" quando for concluído. Detalhes em [_docs/_plan/Implementacao/indice.md](_docs/_plan/Implementacao/indice.md).
 
-- **Bloco 01 · Casca da janela**: janela sem a moldura do sistema, barra de título e de menus próprias, fontes e ícones para Linux.
 - **Bloco 02 · Fluidez**: medir os tempos, onda sem travar ao mover o cursor, simulação sem refazer a elaboração, ondas grandes e Transcript sem travar a tela.
 - **Bloco 03 · Janela de ondas**: divisores, seleção múltipla, grupos, vários cursores, busca, cor e base por sinal, `wave.do`, exportar imagem.
 - **Bloco 04 · Janelas e comandos do ModelSim**: abas Project / Library / sim, painel Objects com valores, compilar só o que mudou, roteiros `.do`.
@@ -39,4 +39,5 @@ Cada bloco vira uma entrada em "Pendentes" quando for concluído. Detalhes em [_
 
 Mais recente no topo: data, hash e assunto do commit.
 
-- (nenhum ainda)
+- 2026-12-10 · `fde3800` · plan: projeta a versão melhorada e prepara o fork para o WSL (2º commit: retornos e verificações parciais do bloco 01)
+- 2026-12-10 · `d37d496` · plan: projeta a versão melhorada e prepara o fork para o WSL

@@ -1,41 +1,60 @@
-/** Native application menu. Items only forward a MenuAction; the interface decides what to do. */
+/**
+ * Native application menu (macOS only) and the commands a menu item can run in the main process.
+ * The menus come from shared/menu.ts; other platforms have no native menu because the interface
+ * draws its own menu bar and handles the shortcuts.
+ */
 import { Menu, shell } from 'electron'
-import { sendMenu } from './window'
+import type { AppCommand } from '@shared/contract'
+import { MENU, type MenuItemSpec } from '@shared/menu'
+import { appCommand, mainWindow, sendMenu } from './window'
 
+const GHDL_DOCS_URL = 'https://ghdl.github.io/ghdl/'
+/** Same step as Electron's own zoom roles. */
+const ZOOM_STEP = 0.5
+
+/** Run a command requested by a menu item or by the title bar. */
+export function runAppCommand(cmd: AppCommand) {
+  const win = mainWindow()
+  const wc = win?.webContents
+  switch (cmd) {
+    case 'toggle-fullscreen':
+      return win?.setFullScreen(!win.isFullScreen())
+    case 'zoom-in':
+      return wc?.setZoomLevel(wc.getZoomLevel() + ZOOM_STEP)
+    case 'zoom-out':
+      return wc?.setZoomLevel(wc.getZoomLevel() - ZOOM_STEP)
+    case 'zoom-reset':
+      return wc?.setZoomLevel(0)
+    case 'toggle-devtools':
+      return wc?.toggleDevTools()
+    case 'open-ghdl-docs':
+      return void shell.openExternal(GHDL_DOCS_URL)
+    default:
+      return appCommand(cmd)
+  }
+}
+
+function nativeItem(item: MenuItemSpec): Electron.MenuItemConstructorOptions {
+  if ('separator' in item) return { type: 'separator' }
+  // the role keeps the system's own label and shortcut (⌘W) for closing the window
+  if ('command' in item && item.command === 'close') return { role: 'close' }
+  const click = 'action' in item ? () => sendMenu(item.action) : () => runAppCommand(item.command)
+  return { label: item.label, ...(item.accelerator ? { accelerator: item.accelerator } : {}), click }
+}
+
+/** Install the native menu on macOS; remove it everywhere else. */
 export function buildMenu() {
-  const tpl: Electron.MenuItemConstructorOptions[] = [
-    { role: 'appMenu' },
-    {
-      label: 'File',
-      submenu: [
-        { label: 'New Project…', accelerator: 'CmdOrCtrl+Shift+N', click: () => sendMenu('new-project') },
-        { label: 'Open Project Folder…', accelerator: 'CmdOrCtrl+O', click: () => sendMenu('open-folder') },
-        { label: 'Add VHDL File to Project…', accelerator: 'CmdOrCtrl+Alt+O', click: () => sendMenu('open-file') },
-        { label: 'New VHDL File…', accelerator: 'CmdOrCtrl+N', click: () => sendMenu('new-file') },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => sendMenu('save') },
-        { type: 'separator' },
-        { label: 'Open Waveform (VCD)…', accelerator: 'CmdOrCtrl+Shift+O', click: () => sendMenu('open-vcd') },
-        { type: 'separator' },
-        { role: 'close' }
-      ]
-    },
-    { role: 'editMenu' },
-    {
-      label: 'Compile',
-      submenu: [{ label: 'Compile All', accelerator: 'CmdOrCtrl+B', click: () => sendMenu('compile') }]
-    },
-    {
-      label: 'Simulate',
-      submenu: [
-        { label: 'Run (run length)', accelerator: 'F9', click: () => sendMenu('run') },
-        { label: 'Run -All', accelerator: 'Shift+F9', click: () => sendMenu('run-all') },
-        { label: 'Break', accelerator: 'CmdOrCtrl+.', click: () => sendMenu('break') },
-        { label: 'Restart', accelerator: 'CmdOrCtrl+R', click: () => sendMenu('restart') }
-      ]
-    },
-    { role: 'viewMenu' },
-    { role: 'windowMenu' },
-    { role: 'help', submenu: [{ label: 'GHDL Documentation', click: () => shell.openExternal('https://ghdl.github.io/ghdl/') }] }
-  ]
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null)
+    return
+  }
+  const tpl: Electron.MenuItemConstructorOptions[] = [{ role: 'appMenu' }]
+  for (const menu of MENU) {
+    const isHelp = menu.label === 'Help'
+    // system menus keep their usual macOS places: Edit after File, Window before Help
+    if (isHelp) tpl.push({ role: 'windowMenu' })
+    tpl.push({ label: menu.label, ...(isHelp ? { role: 'help' as const } : {}), submenu: menu.items.map(nativeItem) })
+    if (menu.label === 'File') tpl.push({ role: 'editMenu' })
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl))
 }

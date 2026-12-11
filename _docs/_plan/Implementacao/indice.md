@@ -8,9 +8,9 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 
 | Bloco | Fase | Título | Status | Depende de |
 |---|---|---|---|---|
-| 01 Casca da janela | [01](Bloco_01/Fase_01.md) | Janela sem moldura nativa fora do macOS e barra de título própria | pendente | nada |
-| | [02](Bloco_01/Fase_02.md) | Modelo único de menu e barra de menus própria | pendente | 01·01 |
-| | [03](Bloco_01/Fase_03.md) | Identidade visual (fontes, ícones, controles) | pendente | 01·02 |
+| 01 Casca da janela | [01](Bloco_01/Fase_01.md) | Janela sem moldura nativa fora do macOS e barra de título própria | aprovada com ressalvas | nada |
+| | [02](Bloco_01/Fase_02.md) | Modelo único de menu e barra de menus própria | aprovada com ressalvas | 01·01 |
+| | [03](Bloco_01/Fase_03.md) | Identidade visual (fontes, ícones, controles) | aprovada com ressalvas | 01·02 |
 | 02 Fluidez | [01](Bloco_02/Fase_01.md) | Medir onde o tempo é gasto | pendente | 01·01 |
 | | [02](Bloco_02/Fase_02.md) | Onda sem re-renderizar o React a cada movimento | pendente | 02·01 |
 | | [03](Bloco_02/Fase_03.md) | Não elaborar de novo quando nada mudou | pendente | nada |

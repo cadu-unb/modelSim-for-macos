@@ -4,7 +4,8 @@
  * Feature logic lives in features/*; this file should only wire and render.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GhdlStatus, MenuAction } from '@shared/contract'
+import type { GhdlStatus, MenuAction, WindowInfo } from '@shared/contract'
+import { matchAccelerator, MENU, type MenuEntry } from '@shared/menu'
 import type { ProjectFile } from '@shared/project'
 import { formatTime } from '@shared/waveform/time'
 import { api, errorMessage } from '../services/api'
@@ -21,8 +22,10 @@ import Transcript from '../features/transcript/Transcript'
 import { useTranscript } from '../features/transcript/useTranscript'
 import Waveform from '../features/waveform/Waveform'
 import { addSignals, matchSignals, setRadixAll } from '../features/waveform/waveItems'
+import { CloseIcon, WaveIcon } from '../ui/icons'
 import PromptDialog, { type Prompt } from './PromptDialog'
 import StatusBar from './StatusBar'
+import TitleBar from './TitleBar'
 import Toolbar from './Toolbar'
 import { useSplitters } from './useSplitters'
 
@@ -50,6 +53,7 @@ export default function App() {
   const { leftW, bottomH, drag } = useSplitters()
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [ghdl, setGhdl] = useState<Pick<GhdlStatus, 'path' | 'version'>>({ path: null, version: null })
+  const [windowInfo, setWindowInfo] = useState<WindowInfo | null>(null)
 
   // ---------- project ----------
   const saveEditors = async (tabs = editor.unsaved()) => {
@@ -73,6 +77,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [log]
   )
+
+  useEffect(() => {
+    api.windowInfo().then(setWindowInfo)
+  }, [])
 
   useEffect(() => {
     api.ghdlStatus().then((s) => {
@@ -282,7 +290,22 @@ export default function App() {
     else execute(c)
   }
 
-  // ---------- native menu ----------
+  // ---------- menus (native on macOS, the title bar's MenuBar elsewhere) ----------
+  const { activeTab } = editor
+  const hasProject = !!project.dir
+  const busy = !!sim.busy
+  const canSave = !!activeTab && editor.dirty.has(activeTab.path)
+  const disabledActions: Partial<Record<MenuAction, boolean>> = {
+    save: !canSave,
+    compile: !hasProject || busy,
+    run: !hasProject || busy,
+    'run-all': !hasProject || busy,
+    break: !busy,
+    restart: !hasProject,
+    'new-file': !hasProject
+  }
+  const isMenuItemDisabled = (item: MenuEntry) => 'action' in item && !!disabledActions[item.action]
+
   const handlers = useRef<Record<MenuAction, () => void>>({} as never)
   handlers.current = {
     'new-project': () => void newProject(),
@@ -299,14 +322,45 @@ export default function App() {
   }
   useEffect(() => api.onMenu((a) => handlers.current[a]?.()), [])
 
+  /** Run a menu item (from the menu bar or from its shortcut) unless it is disabled. */
+  const runMenuItem = useRef<(item: MenuEntry) => void>(() => {})
+  runMenuItem.current = (item) => {
+    if (isMenuItemDisabled(item)) return
+    if ('action' in item) handlers.current[item.action]()
+    else void api.appCommand(item.command)
+  }
+
+  // Outside macOS there is no native menu, so the shortcuts of MENU are matched here.
+  useEffect(() => {
+    if (!windowInfo || windowInfo.platform === 'darwin') return
+    const { platform } = windowInfo
+    const onKey = (ev: KeyboardEvent) => {
+      const item = MENU.flatMap((m) => m.items).find(
+        (it): it is MenuEntry => !('separator' in it) && !!it.accelerator && matchAccelerator(it.accelerator, ev, platform)
+      )
+      if (!item) return
+      // like a native accelerator, a menu shortcut never reaches the page (e.g. the editor's own bindings)
+      ev.preventDefault()
+      ev.stopPropagation()
+      runMenuItem.current(item)
+    }
+    // capture phase: runs before the editor can handle or stop the event
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [windowInfo])
+
   // ---------- layout ----------
-  const { activeTab } = editor
   return (
-    <div className="app" style={{ gridTemplateColumns: `${leftW}px 4px 1fr`, gridTemplateRows: `44px 1fr 4px ${bottomH}px 22px` }}>
+    <div
+      className={'app' + (windowInfo ? ` platform-${windowInfo.platform}` : '')}
+      style={{ gridTemplateColumns: `${leftW}px 4px 1fr`, gridTemplateRows: `30px 44px 1fr 4px ${bottomH}px 22px` }}
+    >
+      <TitleBar info={windowInfo} projectDir={project.dir} isMenuItemDisabled={isMenuItemDisabled} onMenuItem={(item) => runMenuItem.current(item)} />
       <Toolbar
-        hasProject={!!project.dir}
-        canSave={!!activeTab && editor.dirty.has(activeTab.path)}
-        busy={!!sim.busy}
+        platform={windowInfo?.platform ?? null}
+        hasProject={hasProject}
+        canSave={canSave}
+        busy={busy}
         std={sim.std}
         top={project.top}
         entities={project.entities}
@@ -348,7 +402,7 @@ export default function App() {
       <main className="center">
         <div className="tabs">
           <div className={'tab wave-tab' + (editor.active === WAVE_TAB ? ' active' : '')} onClick={() => editor.setActive(WAVE_TAB)}>
-            〰 Wave
+            <WaveIcon /> Wave
           </div>
           {editor.tabs.map((t) => (
             <div key={t.path} className={'tab' + (editor.active === t.path ? ' active' : '')} onClick={() => editor.setActive(t.path)} title={t.path}>
@@ -361,7 +415,7 @@ export default function App() {
                   editor.closeTab(t.path)
                 }}
               >
-                ×
+                <CloseIcon />
               </span>
             </div>
           ))}
@@ -375,8 +429,7 @@ export default function App() {
               title={sim.vcdTitle}
               forced={new Set(session.forces.map((f) => `/${project.top}/${f.signal}`))}
               onForce={forceDialog}
-              onNoForce={(key) => runCommand(`noforce ${key.split('/').pop()}`)}
-            />
+              onNoForce={(key) => runCommand(`noforce ${key.split('/').pop()}`)}            />
           </div>
           {activeTab && (
             <div className="pane">

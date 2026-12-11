@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatTime } from '@shared/waveform/time'
 import type { VcdData, VcdSignal } from '@shared/waveform/vcd'
+import { CursorsIcon, FitIcon, ListIcon, MinusIcon, PlusIcon } from '../../ui/icons'
 import { drawWaves, ROW_H } from './draw'
 import ObjectsPanel from './ObjectsPanel'
 import SignalList from './SignalList'
@@ -177,18 +178,18 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
     <div className="wave" tabIndex={0} onKeyDown={onKey} onClick={() => setMenu(null)}>
       <div className="wave-toolbar">
         <button title="Show/hide objects (signals browser)" className={showObjects ? 'on' : ''} onClick={() => setShowObjects((s) => !s)}>
-          ☰ Objects
+          <ListIcon /> Objects
         </button>
         <span className="sep" />
-        <button title="Zoom in (I)" onClick={() => zoomAt(0.5)}>＋</button>
-        <button title="Zoom out (O)" onClick={() => zoomAt(2)}>－</button>
-        <button title="Zoom full (F)" onClick={fit}>⤢ Fit</button>
+        <button title="Zoom in (I)" onClick={() => zoomAt(0.5)}><PlusIcon /></button>
+        <button title="Zoom out (O)" onClick={() => zoomAt(2)}><MinusIcon /></button>
+        <button title="Zoom full (F)" onClick={fit}><FitIcon /> Fit</button>
         <button
           title="Zoom between cursors"
           onClick={() => cursors[0] !== null && cursors[1] !== null && delta && setView(viewBetween(cursors[0], cursors[1], size.w))}
           disabled={!delta}
         >
-          ⇔ Cursors
+          <CursorsIcon /> Cursors
         </button>
         <span className="sep" />
         <span className="cur c1">C1: {cursors[0] !== null ? fmt(cursors[0]) : '—'}</span>

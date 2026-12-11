@@ -16,7 +16,8 @@ const invokers = Object.fromEntries(INVOKE_METHODS.map((m) => [m, (...args: unkn
 const api = {
   ...invokers,
   onLog: (cb: (kind: LogKind, text: string) => void) => subscribe(EVENTS.log, cb),
-  onMenu: (cb: (action: MenuAction) => void) => subscribe(EVENTS.menu, cb)
+  onMenu: (cb: (action: MenuAction) => void) => subscribe(EVENTS.menu, cb),
+  onWindowState: (cb: (maximized: boolean) => void) => subscribe(EVENTS.windowState, cb)
 } as Api
 
 contextBridge.exposeInMainWorld('api', api)

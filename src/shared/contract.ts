@@ -11,7 +11,7 @@ import type { ForceCmd } from './simulation/force'
 /** Transcript line categories (colour and prefix in the interface). */
 export type LogKind = 'cmd' | 'out' | 'err' | 'info' | 'ok' | 'warn'
 
-/** Native menu items forwarded to the interface. */
+/** Menu items executed by the interface (see shared/menu.ts). */
 export type MenuAction =
   | 'new-project'
   | 'open-folder'
@@ -27,6 +27,25 @@ export type MenuAction =
 
 /** Items of the right-click menu of a project file. */
 export type FileAction = 'open' | 'rename' | 'duplicate' | 'reveal' | 'copy-path' | 'set-top' | 'trash'
+
+/** Window controls and view commands the interface's title bar and menus can request. */
+export type AppCommand =
+  | 'minimize'
+  | 'toggle-maximize'
+  | 'close'
+  | 'toggle-fullscreen'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'zoom-reset'
+  | 'toggle-devtools'
+  | 'open-ghdl-docs'
+
+export interface WindowInfo {
+  platform: 'darwin' | 'linux' | 'win32'
+  /** true when the window has no system frame and the interface draws the window controls */
+  customFrame: boolean
+  maximized: boolean
+}
 
 export interface CompileResult {
   ok: boolean
@@ -72,12 +91,17 @@ export interface Api {
   compile(dir: string, files: string[], std: Std): Promise<CompileResult>
   simulate(dir: string, top: string, stopFs: number | 'all', std: Std, forces?: ForceCmd[]): Promise<SimulateResult>
   stop(): Promise<boolean>
+  // --- window ---
+  windowInfo(): Promise<WindowInfo>
+  appCommand(cmd: AppCommand): Promise<void>
   // --- events pushed by main; return an unsubscribe function ---
   onLog(cb: (kind: LogKind, text: string) => void): () => void
   onMenu(cb: (action: MenuAction) => void): () => void
+  /** Fires when the window is maximized (true) or restored (false). */
+  onWindowState(cb: (maximized: boolean) => void): () => void
 }
 
-export type InvokeMethod = Exclude<keyof Api, 'onLog' | 'onMenu'>
+export type InvokeMethod = Exclude<keyof Api, 'onLog' | 'onMenu' | 'onWindowState'>
 
 /** Implementation of every request/response method, as registered in main. */
 export type Handlers = {
@@ -104,9 +128,11 @@ const METHODS: Record<InvokeMethod, true> = {
   ghdlStatus: true,
   compile: true,
   simulate: true,
-  stop: true
+  stop: true,
+  windowInfo: true,
+  appCommand: true
 }
 export const INVOKE_METHODS = Object.keys(METHODS) as InvokeMethod[]
 
 /** Channels of events pushed from main to the interface. */
-export const EVENTS = { log: 'log', menu: 'menu' } as const
+export const EVENTS = { log: 'log', menu: 'menu', windowState: 'windowState' } as const

@@ -13,7 +13,8 @@ import { stopCurrent } from '../ghdl/process'
 import { simulate } from '../ghdl/simulate'
 import { ghdlStatus } from '../ghdl/toolchain'
 import { lastProject, setLastProject } from '../app/settings'
-import { sendLog } from '../app/window'
+import { runAppCommand } from '../app/menu'
+import { sendLog, windowInfo } from '../app/window'
 import { copyIntoProject, createProject, createVhdlFile, duplicateFile, renameFile } from '../project/fileOps'
 import { findEntitySource, listProject } from '../project/files'
 import * as dialogs from './dialogs'
@@ -93,7 +94,13 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
       }
       return simulate(dir, top, stopFs, std, sendLog, wrapper)
     },
-    stop: () => stopCurrent()
+    stop: () => stopCurrent(),
+
+    // --- window ---
+    windowInfo: () => windowInfo(),
+    appCommand: (cmd) => {
+      runAppCommand(cmd)
+    }
   }
 }
 

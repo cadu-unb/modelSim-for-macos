@@ -1,4 +1,6 @@
+/** Left panel: the project's VHDL files grouped by kind, with their compile status. */
 import type { ProjectFile } from '@shared/project'
+import { PlusIcon, RefreshIcon } from '../../ui/icons'
 
 export type FileStatus = 'ok' | 'error' | 'warning' | 'none'
 
@@ -40,8 +42,8 @@ export default function ProjectPanel({ dir, files, status, active, dirty, onOpen
       <div className="panel-title">
         <span title={dir}>Project: {dir.split('/').pop()}</span>
         <span className="spacer" />
-        <button className="mini" onClick={onNewFile} title="New VHDL file">＋</button>
-        <button className="mini" onClick={onRefresh} title="Refresh file list">⟳</button>
+        <button className="mini" onClick={onNewFile} title="New VHDL file"><PlusIcon /></button>
+        <button className="mini" onClick={onRefresh} title="Refresh file list"><RefreshIcon /></button>
       </div>
       <div className="project-cols">
         <span>Name</span>

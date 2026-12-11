@@ -2,6 +2,7 @@ import Editor, { OnMount } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
 import { useEffect, useRef } from 'react'
 import type { Diagnostic } from '@shared/project'
+import { MONO_FONT } from '../../ui/theme'
 
 interface Props {
   path: string
@@ -63,7 +64,7 @@ export default function EditorPane({ path, value, diagnostics, reveal, onChange 
       onChange={(v) => onChange(v ?? '')}
       onMount={onMount}
       options={{
-        fontFamily: 'SF Mono, Menlo, monospace',
+        fontFamily: MONO_FONT,
         fontSize: 13,
         minimap: { enabled: false },
         tabSize: 2,
