@@ -24,10 +24,12 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [06](Bloco_03/Fase_06.md) | Cor, altura e mais bases por sinal | pendente | 03·02 |
 | | [07](Bloco_03/Fase_07.md) | Salvar e carregar o formato da onda (`wave.do`) | pendente | 03·01, 01·02 |
 | | [08](Bloco_03/Fase_08.md) | Exportar a onda como imagem | pendente | 01·02 |
+| | [09](Bloco_03/Fase_09.md) | Pintura rápida de ondas grandes | pendente | 03·01 |
 | 04 Janelas e comandos do ModelSim | [01](Bloco_04/Fase_01.md) | Abas laterais Project, Library e sim | pendente | nada |
 | | [02](Bloco_04/Fase_02.md) | Painel Objects com valores e tipo de cada sinal | pendente | 04·01 |
 | | [03](Bloco_04/Fase_03.md) | Compilar selecionado e compilar só o que mudou | pendente | 01·02 |
 | | [04](Bloco_04/Fase_04.md) | Roteiros `.do` e comandos `examine`, `quit -sim`, `wave zoom`, `echo` | pendente | nada |
+| | [05](Bloco_04/Fase_05.md) | Diálogo Start Simulation (biblioteca, unidade, arquitetura e unidade de tempo) | pendente | 02·03 |
 | 05 Exportar para o vibesim | [01](Bloco_05/Fase_01.md) | Modelo de circuito e gravador do formato `.vsim` | pendente | nada |
 | | [02](Bloco_05/Fase_02.md) | Tradutor de VHDL estrutural e de fluxo de dados | pendente | 05·01 |
 | | [03](Bloco_05/Fase_03.md) | Registradores e aritmética básica no tradutor | pendente | 05·02 |
@@ -35,12 +37,16 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [05](Bloco_05/Fase_05.md) | Síntese pelo GHDL e tradução do resultado | pendente | 05·03 |
 | | [06](Bloco_05/Fase_06.md) | Dois modos de exportação, com a diferença clara para o usuário | pendente | 05·04, 05·05 |
 | 06 Arremates | [01](Bloco_06/Fase_01.md) | Pendências dos blocos 01 e 02 | pendente | nada |
+| | [02](Bloco_06/Fase_02.md) | Testes de interface em tela virtual (`npm run test:ui`) | pendente | nada |
+| 07 Arranjo e temas | [01](Bloco_07/Fase_01.md) | Painéis que mudam de lugar, somem e voltam | pendente | 06·02 |
+| | [02](Bloco_07/Fase_02.md) | Arrastar painéis para encaixar e maximizar com duplo clique | pendente | 07·01 |
+| | [03](Bloco_07/Fase_03.md) | Tema claro e tema escuro | pendente | 06·02 |
 
-Ordem em revisão: ver a seção seguinte. O Bloco 05 e o Bloco 06 não dependem de nenhum outro bloco pendente.
+**Ordem de execução** (decisão D2 de 2026-12-17): **06 → 03 → 07 → 04 → 05**. As fases de interface dos blocos 03, 04, 05 e 07 dependem do Bloco 06 · Fase 02 (roteiros de interface), por isso o Bloco 06 vem primeiro.
 
 ## Revisão do plano (2026-12-10, depois dos blocos 01 e 02)
 
-Decisões abertas desta revisão: D2 a D5 em [`_duvidas/2026-12-10-versao-melhorada.md`](../_duvidas/2026-12-10-versao-melhorada.md).
+Decisões desta revisão, todas fechadas em 2026-12-17: D2 a D5 em [`_duvidas/2026-12-10-versao-melhorada.md`](../_duvidas/2026-12-10-versao-melhorada.md).
 
 ### O que os dois blocos mostraram
 
@@ -63,11 +69,22 @@ Decisões abertas desta revisão: D2 a D5 em [`_duvidas/2026-12-10-versao-melhor
 4. Fase de interface termina com uma captura de tela anexada ao relatório, para o usuário ver.
 5. Smoke sempre sobre cópia temporária do projeto de exemplo.
 
-### O que será reescrito depois das decisões
+### O que mudou com as decisões (2026-12-17)
 
-- **Bloco 03 (janela de ondas):** as 8 fases mexem repetidamente em `Waveform.tsx`, `draw.ts` e `SignalList.tsx`. Antes de rodar, será reorganizado: uma fase de fundação primeiro (tabela de alturas de linha, seleção múltipla, lista de cursores, pintura que resume trechos densos em ondas grandes) e as funções depois, cada uma menor. Depende de D3, porque o desenho define onde ficam painel de cursores, busca e grupos.
-- **Bloco 04 (janelas do ModelSim):** a disposição das abas laterais e do painel Objects segue o desenho escolhido em D3.
-- **Bloco 05 (exportar `.vsim`):** sem mudança; é o candidato a próximo bloco (D2).
+| Decisão | Efeito no plano |
+|---|---|
+| D2 · manter a ordem | ordem 06 → 03 → 07 → 04 → 05 |
+| D3 · seguir sem maquete; mais flexibilidade, temas, Start Simulation | Bloco 07 novo (arranjo dos painéis em duas fases, tema claro e escuro); Bloco 04 · Fase 05 nova (diálogo Start Simulation); capturas de tela anexadas ao relatório de cada fase de interface |
+| D4 · testes de interface eficientes | Bloco 06 · Fase 02 nova (`npm run test:ui` em tela virtual); todas as fases de interface pendentes ganharam uma linha de checklist pedindo roteiro e captura |
+| D5 · macOS não importa | o comportamento no macOS deixa de ser critério de aceite |
+
+Ajustes feitos nas fases já escritas:
+
+- **Bloco 03 · Fase 01** passa a criar a tabela de posições das linhas (`rowLayout` / `rowAt`), base para divisores, grupos e altura por sinal; a **Fase 06** usa essa tabela em vez de refazer a conta.
+- **Bloco 03 · Fase 09** (nova): pintura da onda limitada pela largura da tela, para arquivos grandes.
+- Fases de interface dos blocos 03, 04 e 05: dependência do Bloco 06 · Fase 02, permissão para mexer em `tests/ui/` e em arquivos vizinhos, e a linha de checklist do roteiro.
+
+Limite técnico registrado: o GHDL 5.0.1 instalado não permite mudar a resolução da simulação (sempre 1 fs); o diálogo Start Simulation mostra isso.
 
 ## Diagnóstico da interface atual
 
@@ -107,6 +124,8 @@ Levantamento feito a partir da lista "o que o app não tem" do README original e
 | Divisores, grupos, seleção múltipla, vários cursores, busca, cor e base por sinal, `wave.do`, exportar imagem | Bloco 03 |
 | Abas Project / Library / sim, painel Objects com valores, Compile Selected / Out-of-Date, roteiros `.do`, `examine`, `quit -sim`, `wave zoom` | Bloco 04 |
 | Esquemático do projeto | coberto de outra forma pelo Bloco 05: o circuito é aberto no vibesim |
+| Escolher biblioteca, unidade e arquitetura ao iniciar a simulação | Bloco 04 · Fase 05 (só a biblioteca `work`; resolução fixa em 1 fs) |
+| Arranjo livre de janelas, temas | Bloco 07 |
 | Force em sinais internos | fora deste plano: exige nomes externos do VHDL-2008 e conhecer o tipo de cada sinal interno; pede uma prova de viabilidade com o GHDL antes |
 | Arquivos de onda `.ghw`, exibição analógica, janela List, janela Memory | fora deste plano; candidatos a um bloco futuro |
 | Breakpoints, execução passo a passo, continuar a simulação de onde parou | não é possível com o GHDL, que executa a simulação de uma vez |
@@ -116,5 +135,6 @@ Levantamento feito a partir da lista "o que o app não tem" do README original e
 
 - Tema escuro único, mantendo as cores da onda (fundo preto, traço verde), que são a identidade do ModelSim.
 - Nenhuma dependência nova em `package.json`.
+- O alvo é o Ubuntu sob WSL2 (decisão D5); o macOS não é critério de aceite.
 - As regras de camadas de `docs/arquitetura.md` continuam valendo e são cobradas por `tests/architecture.test.ts`.
 - A interface é conferida pelo smoke test que já existe (`src/main/app/smoke.ts`), que avalia uma expressão na página e imprime o resultado; cada fase traz o comando.

@@ -31,10 +31,12 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 03 · Fase 02.
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/shared/waveform/search.ts` (novo), `src/renderer/src/features/waveform/` (`Waveform.tsx`, `SearchBar.tsx` novo, `timeAxis.ts` para o deslocamento), `src/renderer/src/app/styles.css`, `tests/shared/`, `tests/renderer/`.
 - Não mexer: `src/shared/waveform/vcd.ts`, `src/shared/waveform/radix.ts` (só usar), `src/main/`, sessão salva.
 
@@ -46,3 +48,4 @@ Fazer:
 - [ ] 2. Existe `tests/shared/search.test.ts` cobrindo: `findEdge` com `rising` ignora bordas de descida; `findEdge` com `dir = -1` devolve a borda anterior; devolve `null` depois da última mudança.
 - [ ] 3. O mesmo arquivo cobre `findValue`: em um vetor de 4 bits, `16#A`, `1010` e `x"A"` encontram o mesmo instante; valor que nunca ocorre devolve `null`.
 - [ ] 4. `Waveform.tsx` abre a barra de busca com Ctrl+F e a fecha com `Esc`; o componente `SearchBar.tsx` existe com os três modos.
+- [ ] 5. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

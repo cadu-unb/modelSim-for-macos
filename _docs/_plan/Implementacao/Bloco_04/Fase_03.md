@@ -33,11 +33,13 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 01 · Fase 02 (modelo de menu em `src/shared/menu.ts`).
 - Se o Bloco 02 · Fase 03 já foi feito, cada análise deve chamar `bumpCompile` de `src/main/ghdl/buildCache.ts`, para a próxima simulação elaborar de novo.
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/shared/contract.ts`, `src/shared/project.ts`, `src/shared/menu.ts`, `src/main/ghdl/` (`compile.ts`, `compileState.ts` novo), `src/main/project/files.ts`, `src/main/ipc/` (`handlers.ts`, `dialogs.ts`), `src/renderer/src/features/simulation/useSimulation.ts`, `src/renderer/src/features/project/ProjectPanel.tsx`, `src/renderer/src/features/transcript/` (`commands.ts`, `help.ts`), `src/renderer/src/app/` (`App.tsx`, `Toolbar.tsx`, `styles.css`), `README.md` (só a tabela de comandos), `tests/`.
 - Não mexer: `src/main/ghdl/simulate.ts` (exceto a chamada de `bumpCompile`, se existir), `src/main/ghdl/forceWrapper.ts`, `src/shared/waveform/`.
 
@@ -50,3 +52,4 @@ Fazer:
 - [ ] 3. O mesmo arquivo tem um teste em que, depois de alterar só o testbench (`counter_tb.vhd`), o modo `'out-of-date'` devolve `compiled` contendo só o testbench.
 - [ ] 4. O mesmo arquivo tem um teste em que o modo `'selected'` com um arquivo não apaga os resultados dos outros (a simulação do testbench continua funcionando em seguida).
 - [ ] 5. Há teste mostrando que `parseCommand('vcom -all')` e `parseCommand('vcom counter.vhd')` devolvem os modos `all` e `selected`; `help.ts` e o `README.md` citam as três formas.
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

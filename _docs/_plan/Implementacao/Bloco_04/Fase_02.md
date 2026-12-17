@@ -26,10 +26,12 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 04 · Fase 01 (instância atual).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/shared/vhdl/scan.ts`, `src/renderer/src/features/waveform/` (`ObjectsPanel.tsx`, `Waveform.tsx`, `SignalList.tsx`, `scopes.ts`), `src/renderer/src/app/` (`App.tsx`, `styles.css`), `tests/shared/`, `tests/renderer/`.
 - Não mexer: `src/main/`, contrato de IPC, `src/shared/waveform/vcd.ts`, sessão salva.
 
@@ -42,3 +44,4 @@ Fazer:
 - [ ] 3. O mesmo arquivo cobre `scanInstances`: reconhece `dut : entity work.counter port map (...)` e `u1 : counter port map (...)`.
 - [ ] 4. `ObjectsPanel.tsx` desenha as colunas `Name`, `Value` e `Kind`, e os itens têm o atributo `draggable`.
 - [ ] 5. Há teste em `tests/renderer/` mostrando que inserir sinais na lista da onda em uma posição dada (função de `waveItems.ts`) os coloca naquela posição sem duplicar os que já existem.
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

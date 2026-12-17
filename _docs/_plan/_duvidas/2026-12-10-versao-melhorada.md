@@ -1,6 +1,6 @@
 # Dúvidas · Versão melhorada do VHDL Sim
 
-Plano em `_docs/_plan/Implementacao/` (5 blocos, 26 fases; blocos 01 e 02 concluídos). Quatro decisões abertas (D2 a D5), vindas da revisão do plano feita em 2026-12-10 depois dos dois primeiros blocos. Nenhuma fase está bloqueada por elas; elas definem a ordem e o que entra a mais.
+Plano em `_docs/_plan/Implementacao/` (5 blocos, 26 fases; blocos 01 e 02 concluídos). As decisões D2 a D5, vindas da revisão do plano feita depois dos dois primeiros blocos, foram respondidas pelo usuário no próprio arquivo e fechadas em 2026-12-17. Nenhuma decisão aberta.
 
 <a id="indice"></a>
 ## Índice
@@ -8,10 +8,10 @@ Plano em `_docs/_plan/Implementacao/` (5 blocos, 26 fases; blocos 01 e 02 conclu
 | Nº | Estado | Resumo |
 |---|---|---|
 | [1](#d1) | ✅ | Motor de conversão de VHDL para circuito |
-| [2](#d2) | 🔴 | Qual bloco vem agora |
-| [3](#d3) | 🔴 | Desenho da interface antes de mais telas |
-| [4](#d4) | 🔴 | Testes de interface sem abrir janelas |
-| [5](#d5) | 🔴 | Devolver mudanças ao projeto original |
+| [2](#d2) | ✅ | Qual bloco vem agora |
+| [3](#d3) | ✅ | Desenho da interface antes de mais telas |
+| [4](#d4) | ✅ | Testes de interface sem abrir janelas |
+| [5](#d5) | ✅ | Devolver mudanças ao projeto original |
 
 🔴 aberta · 🟡 respondida com pendência · ✅ fechada · 🚨 urgente · 📢 subdúvida aberta · ⏸️ stand-by · ⛔ fora do escopo por ora
 
@@ -49,7 +49,7 @@ Como ficou no plano:
 [⬆️ Voltar ao índice](#indice)
 
 <a id="d2"></a>
-## 2 · 🔴 Qual bloco vem agora
+## 2 · ✅ Qual bloco vem agora
 
 **Contexto:** a ordem original era 03 (ondas), 04 (janelas do ModelSim), 05 (exportar `.vsim`). A exportação é a única função que você pediu por nome e que o ModelSim não tem, e ela não depende dos blocos 03 e 04: o motor é código puro, e a interface só precisa do menu, que já existe.
 
@@ -69,10 +69,12 @@ Como ficou no plano:
 
 > [User] - B;
 
+📝 **Decisão (2026-12-17):** B, manter a ordem. Resposta do usuário: "B". Ordem de execução resultante: 06 (arremates e testes de interface), 03 (ondas), 07 (arranjo dos painéis e temas), 04 (janelas e comandos do ModelSim), 05 (exportar `.vsim`). Os blocos 06 e 07 nasceram da revisão e das respostas às D3 e D4; a ordem relativa 03, 04, 05 é a escolhida.
+
 [⬆️ Voltar ao índice](#indice)
 
 <a id="d3"></a>
-## 3 · 🔴 Desenho da interface antes de mais telas
+## 3 · ✅ Desenho da interface antes de mais telas
 
 **Contexto:** o pedido era uma interface "bonita, agradável, fluida". O Bloco 01 trocou moldura, menus, fontes e ícones, mas ninguém avaliou o resultado com os olhos: os verificadores conferem texto e números, não aparência. A captura tirada em 2026-12-10 mostra uma interface correta e ainda sem acabamento: painel de arquivos estreito com nomes cortados ("coun…", "TESTBENCHE"), coluna de sinais larga com espaço sobrando, barra de ferramentas com todos os botões no mesmo peso. Os blocos 03 e 04 vão acrescentar painéis e barras sobre esse desenho.
 
@@ -92,10 +94,22 @@ Como ficou no plano:
 
 > [User] - essa é uma pergunta difícil, eu acho que você está caminhando na direção certa, poderia haver mais flexibilidade no arranjo das janelas, mas a escolha de cores parece boa para uma versão base padrão, quem sabe a possibilidade de personalizar com uma versão light e uma versão Dark venha a calhar... Uma coisa que eu senti falta é que na hora de iniciar uma simulação, a gente não escolhe se é o work, se é algum outro pacote, sabe? A gente não tem uma janela onde que a gente diz também a resolução da simulação. Eu senti falta disso, sabe, em relação ao modelSim originalmente. A ideia de adicionar as capturas de tela é válida, eu posso pensar. O problema é que o modelSim em si, ele é uma interface datada e feia.;
 
+📝 **Decisão (2026-12-17):** seguir sem etapa de maquete, com três acréscimos pedidos na resposta. Resposta do usuário: "eu acho que você está caminhando na direção certa, poderia haver mais flexibilidade no arranjo das janelas, mas a escolha de cores parece boa para uma versão base padrão, quem sabe a possibilidade de personalizar com uma versão light e uma versão Dark venha a calhar... na hora de iniciar uma simulação, a gente não escolhe se é o work, se é algum outro pacote. A gente não tem uma janela onde a gente diz também a resolução da simulação. (...) A ideia de adicionar as capturas de tela é válida (...). O problema é que o ModelSim em si é uma interface datada e feia."
+
+Como ficou no plano:
+
+- Arranjo flexível dos painéis: Bloco 07 · Fases 01 e 02.
+- Tema claro e tema escuro, com o escuro atual como padrão: Bloco 07 · Fase 03.
+- Diálogo Start Simulation, com biblioteca, unidade, arquitetura e unidade de tempo: Bloco 04 · Fase 05.
+- Capturas de tela: cada fase de interface anexa a captura gerada pelo roteiro de interface ao relatório.
+- O ModelSim é referência de funções, não de aparência.
+
+⚠️ Limite técnico conferido em 2026-12-17: o GHDL 5.0.1 instalado (backend LLVM) recusa `--time-resolution`; a resolução da simulação é sempre 1 fs. O diálogo mostra isso e oferece a unidade padrão dos tempos digitados. Outras bibliotecas além de `work` ficam fora deste plano.
+
 [⬆️ Voltar ao índice](#indice)
 
 <a id="d4"></a>
-## 4 · 🔴 Testes de interface sem abrir janelas
+## 4 · ✅ Testes de interface sem abrir janelas
 
 **Contexto:** a conferência da interface usa o smoke test, que abre a janela do app na sua tela. Duas vezes a janela pegou teclas que você digitava em outro lugar e gravou lixo em `examples/counter/counter.vhd`. Além disso, não existe teste automático de interface: a regressão da rolagem do Transcript (Bloco 02 · Fase 05) só foi pega porque o verificador montou uma sonda por conta própria.
 
@@ -115,10 +129,12 @@ Como ficou no plano:
 
 > [User] - A ou B, aquilo que for mais eficiente e trouxer os melhores resultados...;
 
+📝 **Decisão (2026-12-17):** A, escolhida pelo planejador por delegação. Resposta do usuário: "A ou B, aquilo que for mais eficiente e trouxer os melhores resultados". A opção A não acrescenta dependência e o `xvfb` já está instalado (`/usr/bin/xvfb-run`). Vira o Bloco 06 · Fase 02; a opção B (Playwright) fica como possibilidade se os roteiros se mostrarem difíceis de escrever.
+
 [⬆️ Voltar ao índice](#indice)
 
 <a id="d5"></a>
-## 5 · 🔴 Devolver mudanças ao projeto original
+## 5 · ✅ Devolver mudanças ao projeto original
 
 **Contexto:** nada do que foi feito pôde ser testado em macOS. No Mac, o Bloco 01 mudou atalhos do menu View (tela cheia virou `F11`, DevTools virou ⇧⌘I, sumiram Reload e Force Reload) e aplicou um recuo na barra de título que nunca foi visto em um Mac. Se a ideia for oferecer as melhorias ao Samuel, o comportamento no macOS precisa ficar igual ao original; se o fork for só para o WSL, isso pode ser deixado como está.
 
@@ -137,5 +153,7 @@ Como ficou no plano:
 ❓ **Pergunta:** A, B ou C?
 
 > [User] - Para mim não importa o MacOS, esse projeto é praticamente um port para WSL2/Ubuntu...;
+
+📝 **Decisão (2026-12-17):** B, o fork segue só para WSL2/Ubuntu. Resposta do usuário: "Para mim não importa o macOS, esse projeto é praticamente um port para WSL2/Ubuntu". As fases não precisam preservar o comportamento no macOS; o código específico de macOS que já existe não é removido, só deixa de ser critério.
 
 [⬆️ Voltar ao índice](#indice)

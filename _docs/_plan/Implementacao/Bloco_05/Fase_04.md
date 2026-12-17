@@ -41,11 +41,13 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 05 · Fase 02 (a Fase 03 amplia o que é aceito, mas não muda a interface).
 - Bloco 01 · Fase 02 (modelo de menu em `src/shared/menu.ts`).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/renderer/src/features/export/` (novo), `src/shared/contract.ts`, `src/shared/menu.ts`, `src/main/ipc/` (`handlers.ts`, `dialogs.ts`), `src/renderer/src/features/transcript/` (`commands.ts`, `help.ts`), `src/renderer/src/app/` (`App.tsx`, `styles.css`), `README.md` (lista de recursos, limitações e tabela de comandos), `tests/renderer/`.
 - Não mexer: `src/shared/vsim/` (só usar), `src/main/ghdl/`, sessão salva.
 
@@ -59,3 +61,4 @@ Fazer:
 - [ ] 4. `src/shared/menu.ts` tem o item `Export to vibesim (.vsim)…` com a ação `export-vsim`; `ExportDialog.tsx` desenha um botão de opção por modo do registro, com `label` e `description`.
 - [ ] 5. O smoke abaixo imprime `smoke js => true` e o arquivo `examples/counter/out.vsim` passa a existir, começando com `vsim 1` (ou, se o contador de exemplo não couber no subconjunto, o Transcript mostra `Export to vibesim (Faithful) failed` com ao menos uma linha `counter.vhd:<n>:1:` e o arquivo não é criado):
   `npm run build && VHDLSIM_SMOKE=/tmp/smoke.png VHDLSIM_PROJECT="$PWD/examples/counter" VHDLSIM_SMOKE_CMDS="export vsim -faithful counter out.vsim" VHDLSIM_SMOKE_WAIT=3000 VHDLSIM_SMOKE_JS='[...document.querySelectorAll(".tl")].some(e => /Exported counter|Export to vibesim \(Faithful\) failed/.test(e.textContent))' npx electron . --no-sandbox`
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

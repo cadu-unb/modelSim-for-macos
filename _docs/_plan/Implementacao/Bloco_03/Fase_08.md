@@ -24,10 +24,12 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 01 · Fase 02 (modelo de menu em `src/shared/menu.ts`).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/renderer/src/features/waveform/` (`exportImage.ts` novo, `Waveform.tsx`, `draw.ts` só para reaproveitar funções de desenho), `src/shared/contract.ts`, `src/shared/menu.ts`, `src/main/ipc/` (`handlers.ts`, `dialogs.ts`), `src/renderer/src/app/App.tsx`, `src/renderer/src/app/styles.css`, `tests/renderer/`.
 - Não mexer: `src/main/ghdl/`, `src/shared/waveform/`, sessão salva.
 
@@ -39,3 +41,4 @@ Fazer:
 - [ ] 2. Há teste em `tests/renderer/` para a função pura de composição: dadas três linhas e um cursor, devolve três entradas com nome, valor no cursor e posição vertical crescente.
 - [ ] 3. `savePngDialog` aparece em `Api`, em `METHODS` e em `createHandlers`; o handler grava o arquivo a partir do conteúdo em base64 e não aceita caminho vindo do renderer (o caminho vem só do diálogo nativo).
 - [ ] 4. `src/shared/menu.ts` tem o item `Export Wave Image…` no menu File, e `Waveform.tsx` tem o botão correspondente.
+- [ ] 5. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

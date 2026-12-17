@@ -28,10 +28,12 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 03 · Fase 02 (linha ativa da seleção, usada para pular para bordas).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/renderer/src/features/waveform/` (`cursors.ts` novo, `Waveform.tsx`, `draw.ts`, `SignalList.tsx`, `waveView.ts` se existir), `src/renderer/src/features/simulation/` (`session.ts`, `useSession.ts`), `src/renderer/src/app/styles.css`, `tests/renderer/`.
 - Não mexer: `src/shared/`, `src/main/`, comandos do Transcript.
 
@@ -44,3 +46,4 @@ Fazer:
 - [ ] 3. Há teste mostrando que uma sessão com dois cursores (um travado) é gravada e lida de volta sem perda, e que uma sessão sem o campo `cursors` é aceita.
 - [ ] 4. Em `Waveform.tsx` não existe mais o par fixo de cursores (`[number | null, number | null]`).
 - [ ] 5. `draw.ts` recebe a lista de cursores e o `id` do ativo.
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

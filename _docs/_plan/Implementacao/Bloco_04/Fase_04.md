@@ -31,10 +31,11 @@ Fazer:
 
 ## Depende de
 
-- nada (as opções `-divider`, `-group`, `-radix` e `-color` de `add wave` existem se as fases correspondentes do Bloco 03 já foram feitas).
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/renderer/src/features/transcript/` (`commands.ts`, `help.ts`, `doScript.ts` novo), `src/renderer/src/features/simulation/useSimulation.ts`, `src/renderer/src/features/waveform/Waveform.tsx`, `src/renderer/src/app/App.tsx`, `README.md` (só a tabela de comandos), `tests/renderer/`.
 - Não mexer: `src/main/`, contrato de IPC, `src/shared/waveform/`.
 
@@ -48,3 +49,4 @@ Fazer:
 - [ ] 4. Em `App.tsx`, `runCommand` devolve uma promessa e o executor de roteiro espera (`await`) cada comando antes do seguinte.
 - [ ] 5. Com um arquivo `examples/counter/run.do` contendo `vcom`, `vsim counter_tb`, `run 200 ns`, `examine /counter_tb/count`, o smoke abaixo imprime `smoke js => true`:
   `npm run build && VHDLSIM_SMOKE=/tmp/smoke.png VHDLSIM_PROJECT="$PWD/examples/counter" VHDLSIM_SMOKE_CMDS="do run.do" VHDLSIM_SMOKE_WAIT=6000 VHDLSIM_SMOKE_JS='[...document.querySelectorAll(".tl")].some(e => /examine/.test(e.textContent)) && document.querySelectorAll(".wave-name").length > 0' npx electron . --no-sandbox`
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

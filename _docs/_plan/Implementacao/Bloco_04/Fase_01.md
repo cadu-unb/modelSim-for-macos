@@ -25,10 +25,11 @@ Fazer:
 
 ## Depende de
 
-- nada (se o Bloco 01 · Fase 03 já foi feito, usar os tokens e ícones de lá).
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/shared/vhdl/` (`scan.ts`, `classify.ts`), `src/shared/project.ts`, `src/renderer/src/features/project/` (`ProjectPanel.tsx`, `LibraryPanel.tsx` novo, `SimPanel.tsx` novo), `src/renderer/src/features/waveform/` (`ObjectsPanel.tsx`, `Waveform.tsx`, `scopes.ts`), `src/renderer/src/app/` (`App.tsx`, `styles.css`), `tests/shared/`, `tests/renderer/`.
 - Não mexer: `src/main/ghdl/`, contrato de IPC (os campos novos de `ProjectFile` viajam pelo método `listProject` que já existe), sessão salva.
 - Atenção à regra de camadas (`tests/architecture.test.ts`): código em `features/` não importa de `renderer/src/app/`.
@@ -42,3 +43,4 @@ Fazer:
 - [ ] 3. Há teste mostrando que `classifyFiles` preenche `packages` e `architectures` em cada `ProjectFile`.
 - [ ] 4. `LibraryPanel.tsx` e `SimPanel.tsx` existem em `src/renderer/src/features/project/`, e `ObjectsPanel.tsx` não desenha mais a árvore de instâncias.
 - [ ] 5. No smoke (`npm run build` e depois `VHDLSIM_SMOKE=/tmp/smoke.png VHDLSIM_PROJECT="$PWD/examples/counter" VHDLSIM_SMOKE_WAIT=4000 VHDLSIM_SMOKE_JS='document.querySelectorAll(".left .side-tab").length' npx electron . --no-sandbox`), a saída é `smoke js => 3`.
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

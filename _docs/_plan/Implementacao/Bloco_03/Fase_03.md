@@ -30,10 +30,12 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 03 · Fase 02 (seleção múltipla).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/renderer/src/features/waveform/` (`waveItems.ts`, `SignalList.tsx`, `draw.ts`, `Waveform.tsx`, `WaveContextMenu.tsx`), `src/renderer/src/features/simulation/session.ts`, `src/renderer/src/features/transcript/` (`commands.ts`, `help.ts`), `src/renderer/src/app/App.tsx`, `src/renderer/src/app/styles.css`, `README.md` (só a tabela de comandos), `tests/renderer/`.
 - Não mexer: `src/shared/`, `src/main/`, contrato de IPC.
 
@@ -46,3 +48,4 @@ Fazer:
 - [ ] 3. Há teste mostrando que `itemsForData` mantém o grupo e retira dele só os sinais que não existem mais nos dados novos.
 - [ ] 4. Há teste mostrando que uma sessão com um grupo é gravada por `serializeSession` e lida de volta por `parseSession` sem perda.
 - [ ] 5. Há teste mostrando que `parseCommand('add wave -group Control clk rst')` devolve o grupo `Control` com os padrões `clk` e `rst`; `help.ts` e o `README.md` citam `add wave -group`.
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).

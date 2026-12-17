@@ -33,11 +33,13 @@ Fazer:
 
 ## Depende de
 
+- Bloco 06 · Fase 02 (roteiros de interface: `tests/ui/*.ui.mjs`, executados por `npm run test:ui` em tela virtual).
 - Bloco 03 · Fase 01 (divisores e `kind`).
 - Bloco 01 · Fase 02 (modelo de menu em `src/shared/menu.ts`).
 
 ## Escopo
 
+- Também pode mexer: `tests/ui/` (roteiros de interface) e arquivos vizinhos dentro das pastas de `src/renderer/src/` já citadas, quando a mudança pedir; cada arquivo a mais é listado no relatório de retorno.
 - Pode mexer: `src/renderer/src/features/waveform/waveFormat.ts` (novo), `src/shared/contract.ts`, `src/shared/menu.ts`, `src/main/ipc/` (`handlers.ts`, `dialogs.ts`), `src/renderer/src/features/transcript/` (`commands.ts`, `help.ts`), `src/renderer/src/app/App.tsx`, `README.md` (só a tabela de comandos), `tests/renderer/`.
 - Não mexer: `src/main/ghdl/`, formato de `session-<top>.json`, `src/shared/waveform/`.
 
@@ -50,3 +52,4 @@ Fazer:
 - [ ] 3. O mesmo arquivo mostra que `fromWaveDo` lê um trecho real de ModelSim (`onerror {resume}`, `quietly WaveActivateNextPane {} 0`, `add wave -noupdate -radix hexadecimal /tb/dut/count`, `TreeUpdate [SetDefaultTree]`, `update`) devolvendo um sinal com base `hex` e nenhum aviso.
 - [ ] 4. O mesmo arquivo mostra que uma linha desconhecida (`foo bar`) gera um aviso com o número da linha e não interrompe a leitura.
 - [ ] 5. `saveTextDialog` e `openTextDialog` aparecem em `Api`, em `METHODS` e em `createHandlers`; `help.ts` e o `README.md` citam `write format wave` e `do`.
+- [ ] 6. Há pelo menos um roteiro novo em `tests/ui/` que exercita o comportamento principal desta fase na interface; `npm run test:ui` passa com todos os roteiros; o relatório de retorno traz a captura de tela gerada por esse roteiro (`out/ui-shots/`).
