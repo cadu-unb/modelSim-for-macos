@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GhdlStatus, MenuAction, WindowInfo } from '@shared/contract'
-import { matchAccelerator, MENU, type MenuEntry } from '@shared/menu'
+import { entryForKey, entryToRun, type MenuEntry } from '@shared/menu'
 import type { ProjectFile } from '@shared/project'
 import { formatTime } from '@shared/waveform/time'
 import { api, errorMessage } from '../services/api'
@@ -335,14 +335,13 @@ export default function App() {
     if (!windowInfo || windowInfo.platform === 'darwin') return
     const { platform } = windowInfo
     const onKey = (ev: KeyboardEvent) => {
-      const item = MENU.flatMap((m) => m.items).find(
-        (it): it is MenuEntry => !('separator' in it) && !!it.accelerator && matchAccelerator(it.accelerator, ev, platform)
-      )
-      if (!item) return
-      // like a native accelerator, a menu shortcut never reaches the page (e.g. the editor's own bindings)
+      if (!entryForKey(ev, platform)) return
+      // like a native accelerator, a menu shortcut never reaches the page (e.g. the editor's own
+      // bindings); that includes the repeats of a held key, which run nothing
       ev.preventDefault()
       ev.stopPropagation()
-      runMenuItem.current(item)
+      const item = entryToRun(ev, platform)
+      if (item) runMenuItem.current(item)
     }
     // capture phase: runs before the editor can handle or stop the event
     window.addEventListener('keydown', onKey, true)

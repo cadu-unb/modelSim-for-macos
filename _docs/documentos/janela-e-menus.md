@@ -29,6 +29,8 @@ Com um menu aberto:
 | `Enter` | executa o item marcado |
 | `Esc` | fecha o menu |
 
+Segurar uma tecla de atalho executa a ação uma vez só.
+
 Itens em cinza estão desabilitados naquele momento. Por exemplo: `Save` só fica ativo com um arquivo alterado, e `Break` só durante uma simulação.
 
 ### Atalhos
@@ -43,6 +45,7 @@ O atalho de cada item aparece ao lado dele no menu, e também na dica dos botõe
 | File | New VHDL File… | `Ctrl+N` |
 | File | Save | `Ctrl+S` |
 | File | Open Waveform (VCD)… | `Ctrl+Shift+O` |
+| File | Close Window | `Ctrl+W` |
 | Compile | Compile All | `Ctrl+B` |
 | Simulate | Run (run length) | `F9` |
 | Simulate | Run -All | `Shift+F9` |
@@ -51,7 +54,7 @@ O atalho de cada item aparece ao lado dele no menu, e também na dica dos botõe
 | View | Toggle Full Screen | `F11` |
 | View | Zoom In / Zoom Out / Actual Size | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 
-`File → Close Window` fecha o app e não tem atalho. `Help → GHDL Documentation` abre a documentação do GHDL no navegador.
+`Help → GHDL Documentation` abre a documentação do GHDL no navegador.
 
 Copiar, colar, recortar e desfazer funcionam no editor com os atalhos de sempre (`Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+Z`), mesmo sem um menu Edit.
 
@@ -68,11 +71,6 @@ VHDLSIM_NATIVE_FRAME=1 npm run dev
 ```
 
 Nesse modo os botões de janela e a barra de menus do app não aparecem. Os atalhos de teclado continuam funcionando.
-
-## Erros conhecidos
-
-- Segurar uma tecla de atalho repete a ação (por exemplo, o zoom avança várias vezes) → o app executa o atalho a cada repetição do teclado → aperte e solte.
-- `Ctrl+W` não fecha a janela → o item `Close Window` não tem atalho → use o botão de fechar ou `File → Close Window`.
 
 ## Ver também
 

@@ -36,8 +36,8 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [04](Bloco_05/Fase_04.md) | Exportar para o vibesim pela interface (modo fiel) | pendente | 05·02, 01·02 |
 | | [05](Bloco_05/Fase_05.md) | Síntese pelo GHDL e tradução do resultado | pendente | 05·03 |
 | | [06](Bloco_05/Fase_06.md) | Dois modos de exportação, com a diferença clara para o usuário | pendente | 05·04, 05·05 |
-| 06 Arremates | [01](Bloco_06/Fase_01.md) | Pendências dos blocos 01 e 02 | pendente | nada |
-| | [02](Bloco_06/Fase_02.md) | Testes de interface em tela virtual (`npm run test:ui`) | pendente | nada |
+| 06 Arremates | [01](Bloco_06/Fase_01.md) | Pendências dos blocos 01 e 02 | aprovada com ressalvas | nada |
+| | [02](Bloco_06/Fase_02.md) | Testes de interface em tela virtual (`npm run test:ui`) | aprovada com ressalvas | nada |
 | 07 Arranjo e temas | [01](Bloco_07/Fase_01.md) | Painéis que mudam de lugar, somem e voltam | pendente | 06·02 |
 | | [02](Bloco_07/Fase_02.md) | Arrastar painéis para encaixar e maximizar com duplo clique | pendente | 07·01 |
 | | [03](Bloco_07/Fase_03.md) | Tema claro e tema escuro | pendente | 06·02 |

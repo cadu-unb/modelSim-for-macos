@@ -46,7 +46,7 @@ export interface WindowInfo {
   customFrame: boolean
   maximized: boolean
   /** true when time measurement is on (see PERF_ENV); `perf:` lines then go to the Transcript */
-  perf?: boolean
+  perf: boolean
 }
 
 /** Environment variable that turns time measurement on when set to `1`. Off by default. */
@@ -86,6 +86,8 @@ export interface Api {
   setLastProject(dir: string): Promise<void>
   listProject(dir: string): Promise<ProjectFile[]>
   readFile(path: string): Promise<string>
+  /** Like `readFile`, but a file that does not exist gives `null` instead of an error. */
+  readFileIfExists(path: string): Promise<string | null>
   writeFile(path: string, content: string): Promise<void>
   createFile(dir: string, name: string): Promise<string>
   renameFile(path: string, newName: string): Promise<string>
@@ -125,6 +127,7 @@ const METHODS: Record<InvokeMethod, true> = {
   setLastProject: true,
   listProject: true,
   readFile: true,
+  readFileIfExists: true,
   writeFile: true,
   createFile: true,
   renameFile: true,

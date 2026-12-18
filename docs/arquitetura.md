@@ -6,6 +6,8 @@ Este documento descreve como o VHDL Sim está organizado, por que está organiza
 
 O texto-fonte é `docs/arquitetura.md`. O PDF é gerado com `npm run docs`. Ao mudar a arquitetura, atualize o texto e gere o PDF de novo, no mesmo commit.
 
+> **Aviso:** o PDF (`docs/arquitetura.pdf`) está desatualizado em relação a este texto. As partes sobre a pasta `ui/`, o modelo de menu, a barra de título, o armazenamento da janela de ondas, o worker do VCD, o registro de elaboração e a medição de tempos só existem aqui.
+
 ---
 
 ## 1. Visão geral
@@ -78,7 +80,8 @@ O Electron divide o app em processos isolados. O código é organizado em quatro
 | main | shared, `electron`, `node:*` | renderer, preload, React, Monaco |
 | preload | `electron`, `@shared/contract` | qualquer outra coisa |
 | renderer | shared, React, Monaco | `electron`, `node:*`, main, preload |
-| renderer/features | shared, outras features, services | `renderer/src/app/` |
+| renderer/features | shared, outras features, services, ui | `renderer/src/app/` |
+| renderer/ui | shared, React | `renderer/src/app/`, `renderer/src/features/` |
 
 Regras extras:
 
@@ -98,6 +101,7 @@ Essas regras são verificadas automaticamente por `tests/architecture.test.ts`. 
 src/
   shared/                      código puro, usado por todas as camadas
     contract.ts                contrato IPC: interface Api, Handlers, eventos
+    menu.ts                    modelo único dos menus (MENU) e funções de atalho
     project.ts                 domínio: ProjectFile, EntityInfo, Diagnostic, Std
     vhdl/scan.ts               leitura leve de VHDL: entidades, portas, instâncias
     vhdl/classify.ts           design × testbench × package; escolha do Top
@@ -108,8 +112,9 @@ src/
 
   main/                        processo principal
     index.ts                   ponto de entrada: só liga as peças
-    app/window.ts              janela; envio de eventos (log, menu) para a interface
-    app/menu.ts                menu nativo (cada item só envia uma MenuAction)
+    app/window.ts              janela; envio de eventos (log, menu, estado) para a interface
+    app/windowSize.ts          tamanho inicial da janela (cálculo puro)
+    app/menu.ts                menu nativo (só macOS) e comandos de janela e de visão
     app/settings.ts            preferências (último projeto aberto)
     app/smoke.ts               teste automático de ponta a ponta (desenvolvimento)
     ipc/handlers.ts            um handler por método do contrato
@@ -122,6 +127,7 @@ src/
     ghdl/diagnostics.ts        mensagens do GHDL → Diagnostic
     ghdl/compile.ts            vcom: compilar todos os arquivos em ordem
     ghdl/simulate.ts           vsim + run: elaborar, simular, gerar VCD
+    ghdl/buildCache.ts         registro em memória do que já foi elaborado
     ghdl/forceWrapper.ts       gera o testbench que aplica os forces
 
   preload/index.ts             window.api = contrato via ipcRenderer
@@ -129,8 +135,14 @@ src/
   renderer/src/
     main.tsx                   ponto de entrada da interface
     services/api.ts            único acesso a window.api
+    services/perf.ts           medição de tempos da interface (desligada por padrão)
+    ui/                        peças visuais neutras, usadas por app/ e pelas features
+      icons.tsx                ícones em SVG embutido
+      theme.ts                 constantes visuais que o CSS não alcança (fonte do canvas)
     app/                       casca da janela
       App.tsx                  compõe as features e executa comandos
+      TitleBar.tsx             barra de título: nome, projeto, menus e botões da janela
+      MenuBar.tsx              barra de menus própria (fora do macOS)
       Toolbar.tsx, StatusBar.tsx, PromptDialog.tsx, useSplitters.ts
       styles.css               estilos globais
     features/                  uma pasta por funcionalidade
@@ -159,6 +171,10 @@ Cada pasta de `features/` separa três tipos de arquivo:
 
 Regra prática: se uma função não precisa de estado nem de efeitos, ela vai para um arquivo de lógica pura e ganha teste.
 
+### 3.2 A pasta `ui/`
+
+`src/renderer/src/ui/` guarda o que é só aparência e serve tanto à casca (`app/`) quanto às features: os ícones (`icons.tsx`, SVG embutido porque a página não carrega recurso externo) e o tema (`theme.ts`, constantes que o canvas e o Monaco precisam e não conseguem ler do CSS). Ela existe porque as features não podem importar de `app/`. É uma pasta neutra: não tem comportamento, não chama a `api` e não importa de `app/` nem de `features/` (regra da seção 2.1).
+
 ---
 
 ## 4. Comunicação entre interface e main
@@ -168,7 +184,7 @@ Toda a comunicação passa pelo contrato `shared/contract.ts`:
 1. A interface `Api` lista os métodos. Cada método de pedido e resposta é um canal IPC com o mesmo nome.
 2. O preload cria `window.api` a partir da lista `INVOKE_METHODS`: cada método vira um `ipcRenderer.invoke(nome, ...)`.
 3. O main implementa o tipo `Handlers` em `ipc/handlers.ts`. Se faltar um handler ou um tipo não bater, o TypeScript acusa erro na compilação.
-4. Eventos do main para a interface (linhas do Transcript, cliques no menu) usam os canais de `EVENTS` e chegam por `api.onLog` / `api.onMenu`.
+4. Eventos do main para a interface (linhas do Transcript, cliques no menu, janela maximizada ou restaurada) usam os canais de `EVENTS` e chegam por `api.onLog` / `api.onMenu` / `api.onWindowState`.
 
 <figure>
 <svg viewBox="0 0 720 150" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="12">
@@ -187,6 +203,35 @@ Toda a comunicação passa pelo contrato `shared/contract.ts`:
 </figure>
 
 Os handlers são finos: leem os argumentos, chamam um diálogo (`ipc/dialogs.ts`) ou um serviço (`project/`, `ghdl/`) e devolvem o resultado. Regra de negócio não fica no handler.
+
+Para ler um arquivo que pode não existir (a sessão de um Top nunca simulado, por exemplo), use `api.readFileIfExists`: ele devolve `null` em vez de erro. `api.readFile` continua sendo para arquivos que têm de existir.
+
+### 4.1 Menus e atalhos
+
+Os menus são descritos uma vez só, em `src/shared/menu.ts`: a lista `MENU` diz o rótulo, o atalho e o que cada item faz. Um item é de um destes dois tipos:
+
+| Tipo | Campo | Quem executa |
+|---|---|---|
+| ação da interface | `action` (`MenuAction`) | a interface, em `handlers.current` do `App.tsx` |
+| comando de janela ou de visão | `command` (`AppCommand`) | o main, em `runAppCommand` (`main/app/menu.ts`) |
+
+Duas telas saem desse mesmo modelo:
+
+- **No macOS**, `main/app/menu.ts` monta o menu nativo. Um item de ação envia a `MenuAction` para a interface (`sendMenu`); o sistema cuida dos atalhos.
+- **Fora do macOS** não há menu nativo. A interface desenha a própria barra de menus (`app/MenuBar.tsx`, dentro da barra de título) e o `App.tsx` reconhece os atalhos com `entryForKey` / `entryToRun`. Segurar a tecla não repete a ação: só o primeiro toque executa.
+
+Itens desabilitados (por exemplo, Save sem nada a salvar) são decididos em um lugar só, no `App.tsx`, e valem para a barra de menus e para os atalhos.
+
+### 4.2 Janela e barra de título
+
+Fora do macOS a janela não tem moldura do sistema: a interface desenha a barra de título (`app/TitleBar.tsx`) com o nome do app, a pasta do projeto, a barra de menus e os botões de minimizar, maximizar e fechar. No macOS os botões e o menu são os do sistema, e a mesma barra mostra só o nome e o projeto. A variável `VHDLSIM_NATIVE_FRAME=1` devolve a moldura do sistema em qualquer plataforma.
+
+Dois métodos do contrato servem a isso:
+
+- `api.windowInfo()` devolve `WindowInfo`: a plataforma, se a interface desenha a moldura (`customFrame`), se a janela está maximizada e se a medição de tempos está ligada (`perf`).
+- `api.appCommand(cmd)` pede um `AppCommand`. Os três que agem na moldura (`minimize`, `toggle-maximize`, `close`) são tratados em `main/app/window.ts`; os de visão (tela cheia, zoom, ferramentas de desenvolvedor, documentação do GHDL), em `main/app/menu.ts`.
+
+O evento `api.onWindowState` avisa quando a janela é maximizada ou restaurada, para a barra trocar o ícone do botão.
 
 ---
 
@@ -220,7 +265,7 @@ Os handlers são finos: leem os argumentos, chamam um diálogo (`ipc/dialogs.ts`
   <text x="565" y="118" text-anchor="middle">ghdl -e (elaborar)</text>
   <text x="565" y="153" text-anchor="middle">executável --vcd --stop-time</text>
   <text x="285" y="198" text-anchor="middle">{ ok, vcdPath, forced }</text>
-  <text x="90" y="235" text-anchor="middle">lê o VCD (parseVcd)</text>
+  <text x="90" y="235" text-anchor="middle">lê o VCD (parseVcdAsync)</text>
   <text x="90" y="252" text-anchor="middle">→ onda + "Now"</text>
 </svg>
 <figcaption>Figura 3. Sequência de um run.</figcaption>
@@ -229,6 +274,8 @@ Os handlers são finos: leem os argumentos, chamam um diálogo (`ipc/dialogs.ts`
 Decisões importantes:
 
 - **O `run` re-simula do zero** até o tempo total (Now + duração). O GHDL não continua uma simulação parada, e simular de novo é rápido e determinístico para testbenches de aula.
+- **A elaboração é reaproveitada.** `ghdl/buildCache.ts` guarda, em memória e por pasta de trabalho, a chave da última elaboração bem-sucedida (carimbo da compilação, unidade elaborada e texto do wrapper de force). Se a chave é a mesma e o executável ainda existe, `simulate.ts` pula o `ghdl -e` e só roda de novo. Cada compilação muda o carimbo (`bumpCompile`). Antes de elaborar, o registro da pasta é apagado (`clearElaborated`) e só volta depois do sucesso (`markElaborated`): uma elaboração que falha nunca deixa o registro apontando para um executável antigo. Nada é gravado em disco; ao abrir o app de novo, a primeira simulação elabora.
+- **O VCD é interpretado fora da thread da interface.** `useSimulation.loadVcd` lê o texto e chama `parseVcdAsync` (`features/waveform/`), que entrega o trabalho ao web worker `vcd.worker.ts`. A janela não trava com um arquivo grande. Cada carga tem um número; uma carga mais antiga, ou uma que termina depois de o usuário limpar a onda (trocar de projeto, trocar o Top, `restart`), é descartada.
 - **Limites de segurança:** `run -all` para após 60 s, e qualquer simulação para quando o VCD passa de 200 MB (`ghdl/simulate.ts`). Isso evita travar a interface com um clock que nunca para.
 - **Mensagens antes do run** (entradas sem driver, `run -all` com clock em `-repeat`) ficam em `features/simulation/checks.ts`.
 
@@ -253,8 +300,11 @@ Cada parte do estado tem um único dono:
 | abas, aba ativa, salvamento | `useEditorTabs` | `WAVE_TAB` é a aba de ondas |
 | sinais da onda, forces | `useSession` | persistidos por projeto e Top |
 | compilação, tempo, VCD, ocupado | `useSimulation` | recebe as outras partes como dependências |
-| zoom, cursores, seleção | `Waveform.tsx` | estado só de visualização |
+| zoom, cursores, rolagem vertical | `waveView.ts` | fora do React (ver abaixo) |
+| seleção | `Waveform.tsx` | estado só de visualização |
 | larguras das colunas | `useColumnWidths` | lembradas no `localStorage` |
+
+**Por que `waveView.ts` fica fora do React?** Arrastar um cursor, dar zoom e rolar a onda acontecem dezenas de vezes por segundo. Se esse estado fosse `useState`, cada movimento re-renderizaria a árvore de componentes. `features/waveform/waveView.ts` é um armazenamento simples: guarda a visão, os cursores e a rolagem, e avisa quem se inscreveu. O canvas se redesenha direto a partir dele. As contas da visão continuam em `timeAxis.ts`.
 
 O `App.tsx` só compõe esses hooks, liga um ao outro onde for preciso (por exemplo, compilar salva as abas) e traduz comandos do Transcript em chamadas. Lógica nova não deve ir para o `App.tsx`: vá para a feature correspondente.
 
@@ -291,6 +341,7 @@ O `App.tsx` só compõe esses hooks, liga um ao outro onde for preciso (por exem
 - Componentes recebem dados e callbacks por props; não chamam `api` diretamente (quem chama é o hook).
 - Textos e atalhos da interface ficam em inglês, como no ModelSim, para quem usa os dois.
 - Cores da janela de ondas ficam em `COLORS` (`waveform/draw.ts`); o resto, em `app/styles.css`.
+- Ícones vêm de `ui/icons.tsx`; não use emoji nem arquivo de imagem. A fonte monoespaçada do canvas e do editor vem de `ui/theme.ts` e repete a lista de `--font-mono` do CSS: mude as duas juntas.
 
 ---
 
@@ -304,15 +355,26 @@ npm run typecheck   # tipos
 | Pasta | O que testa | Observação |
 |---|---|---|
 | `tests/architecture.test.ts` | regras de dependência da seção 2.1 | falha com a lista de imports proibidos |
-| `tests/shared/` | VCD, bases, tempo, VHDL, force | puros e rápidos |
-| `tests/main/` | arquivos, modelos, GHDL, force | os testes com GHDL são pulados se ele não estiver instalado |
-| `tests/renderer/` | comandos, onda, sessão, regras | só a lógica pura (sem React) |
+| `tests/shared/` | VCD, bases, tempo, VHDL, force, menu | puros e rápidos |
+| `tests/main/` | arquivos, modelos, GHDL, force, registro de elaboração, handlers | os testes com GHDL são pulados se ele não estiver instalado |
+| `tests/renderer/` | comandos, onda, sessão, regras, medição | só a lógica pura (sem React) |
 
 Regras:
 
 - Toda função de lógica pura nova ganha teste no espelho da pasta (`src/x/y.ts` → `tests/x/y.test.ts` ou o arquivo do mesmo assunto).
 - Bug corrigido ganha um teste que falhava antes da correção.
 - Para mudanças visuais, rode o app (`npm run dev`) ou o teste de ponta a ponta (`app/smoke.ts`, variáveis `VHDLSIM_SMOKE*` documentadas no arquivo).
+
+### 8.1 Medição de tempos
+
+Com a variável de ambiente `VHDLSIM_PERF=1` (nome em `PERF_ENV`, no contrato), o app escreve linhas `perf:` no Transcript com a duração de cada etapa. Sem ela, nada é medido nem guardado.
+
+| Onde | O que mede |
+|---|---|
+| `main/ghdl/compile.ts` e `simulate.ts` | compilar, analisar o wrapper, elaborar, simular |
+| `renderer/src/services/perf.ts` | ler o VCD, interpretar, primeiro desenho da onda |
+
+A interface descobre se a medição está ligada por `WindowInfo.perf`. A medição nunca muda o comportamento: serve para comparar antes e depois de uma mudança de desempenho.
 
 ---
 
@@ -332,11 +394,12 @@ Regras:
 3. Use na interface com `api.novoMetodo(...)` dentro de um hook.
 4. O preload não muda: ele lê `INVOKE_METHODS`.
 
-### 9.3 Novo item no menu nativo
+### 9.3 Novo item no menu
 
-1. `shared/contract.ts`: adicione o nome em `MenuAction`.
-2. `main/app/menu.ts`: crie o item com `sendMenu('nome')`.
-3. `app/App.tsx`: adicione o handler em `handlers.current`.
+1. `shared/contract.ts`: adicione o nome em `MenuAction` (ação da interface) ou em `AppCommand` (comando de janela ou de visão).
+2. `shared/menu.ts`: acrescente o item em `MENU`, com o atalho se houver. O menu nativo e a barra de menus própria passam a mostrá-lo.
+3. Ação: adicione o handler em `handlers.current` (`app/App.tsx`). Comando: trate-o em `runAppCommand` (`main/app/menu.ts`).
+4. `tests/shared/menu.test.ts`: uma `MenuAction` nova entra na lista `ACTIONS`.
 
 ### 9.4 Novo recurso na janela de ondas
 
@@ -379,3 +442,4 @@ npm run docs    # gera docs/arquitetura.pdf a partir deste arquivo
 | **IPC** | comunicação entre os processos do Electron (interface ↔ main) |
 | **fs** | femtossegundo (10⁻¹⁵ s), unidade interna de tempo do app |
 | **Radix** | base numérica de exibição (binário, hex, unsigned, signed) |
+| **Worker** | código da interface que roda em outra thread, sem travar a janela (usado para interpretar o VCD) |

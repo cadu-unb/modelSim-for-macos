@@ -10,6 +10,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "test": "vitest run",
+    "test:ui": "electron-vite build && node scripts/ui-test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dist": "electron-vite build && electron-builder --mac dmg zip --arm64",
     "docs": "electron scripts/build-docs.mjs"

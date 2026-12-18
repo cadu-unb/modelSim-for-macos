@@ -26,6 +26,8 @@ export interface KeyStroke {
   metaKey: boolean
   shiftKey: boolean
   altKey: boolean
+  /** true for the events the system generates while the key is held down */
+  repeat: boolean
 }
 
 export const MENU: MenuSpec[] = [
@@ -40,7 +42,7 @@ export const MENU: MenuSpec[] = [
       { separator: true },
       { label: 'Open Waveform (VCD)…', action: 'open-vcd', accelerator: 'CmdOrCtrl+Shift+O' },
       { separator: true },
-      { label: 'Close Window', command: 'close' }
+      { label: 'Close Window', command: 'close', accelerator: 'CmdOrCtrl+W' }
     ]
   },
   {
@@ -112,4 +114,19 @@ export function matchAccelerator(accel: string, ev: KeyStroke, platform: Platfor
     ev.shiftKey === a.shift &&
     ev.altKey === a.alt
   )
+}
+
+/** Find the MENU entry whose accelerator is this key event, whether the key is held down or not. */
+export function entryForKey(ev: KeyStroke, platform: Platform): MenuEntry | undefined {
+  return MENU.flatMap((m) => m.items).find(
+    (it): it is MenuEntry => !('separator' in it) && !!it.accelerator && matchAccelerator(it.accelerator, ev, platform)
+  )
+}
+
+/**
+ * Find the MENU entry a key event runs. A held key runs nothing: only the first press counts,
+ * so keeping a shortcut down does not repeat its action.
+ */
+export function entryToRun(ev: KeyStroke, platform: Platform): MenuEntry | undefined {
+  return ev.repeat ? undefined : entryForKey(ev, platform)
 }

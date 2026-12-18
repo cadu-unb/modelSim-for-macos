@@ -5,7 +5,7 @@ import { PERF_ENV, type SimulateResult } from '@shared/contract'
 import type { Std } from '@shared/project'
 import { FORCE_TB } from '@shared/simulation/force'
 import { formatTime } from '@shared/waveform/time'
-import { elaborationKey, isElaborated, markElaborated } from './buildCache'
+import { clearElaborated, elaborationKey, isElaborated, markElaborated } from './buildCache'
 import { run, stopCurrent, type LogFn } from './process'
 import { findGhdl, GHDL_MISSING_HINT, stdArgs, workDir } from './toolchain'
 
@@ -59,6 +59,8 @@ export async function simulate(
   // the executable of the last elaboration is still valid when neither the compiled library nor
   // the force testbench changed; GHDL cannot resume a run, so only the run itself is repeated
   if (!isElaborated(wd, key) || !existsSync(exe)) {
+    // the executable is about to be rewritten: until that succeeds, no record may point at it
+    clearElaborated(wd)
     if (forceWrapperSrc) {
       const wrapperPath = join(wd, `${FORCE_TB}.vhd`)
       writeFileSync(wrapperPath, forceWrapperSrc)

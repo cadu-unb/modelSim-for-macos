@@ -62,6 +62,12 @@ describe('architecture rules', () => {
     expect(violations(inLayer('renderer/src/features/'), (i, s) => reachesLayer(s, i, 'renderer/src/app'))).toEqual([])
   })
 
+  it('ui does not depend on the app shell or on features', () => {
+    expect(
+      violations(inLayer('renderer/src/ui/'), (i, s) => reachesLayer(s, i, 'renderer/src/app') || reachesLayer(s, i, 'renderer/src/features'))
+    ).toEqual([])
+  })
+
   it('only services/api.ts touches window.api', () => {
     const users = inLayer('renderer/').filter((s) => /window\.api\b/.test(s.text)).map((s) => s.file)
     expect(users).toEqual(['renderer/src/services/api.ts'])

@@ -49,8 +49,13 @@ export function useSimulation(d: SimulationDeps) {
   const [vcd, setVcd] = useState<VcdData | null>(null)
   const [vcdTitle, setVcdTitle] = useState('')
   const { log, session } = d
-  /** number of the latest `loadVcd` call; an older call sees it changed and drops its result */
+  /**
+   * Number of the latest `loadVcd` call; an older call sees it changed and drops its result.
+   * Clearing the waveform (`reset`, `resetRun`, `restart`) also advances it.
+   */
   const loadSeq = useRef(0)
+  /** Drop the result of a waveform load still in progress, so it cannot paint over a cleared window. */
+  const cancelLoad = () => void loadSeq.current++
 
   useEffect(() => void startPerf(log), [log])
 
@@ -64,6 +69,7 @@ export function useSimulation(d: SimulationDeps) {
 
   /** Forget everything about a project (new folder opened). */
   const reset = () => {
+    cancelLoad()
     setDiagnostics([])
     setStatus({})
     setCompiledOk(false)
@@ -74,6 +80,7 @@ export function useSimulation(d: SimulationDeps) {
 
   /** The top changed: start a fresh simulation with an empty wave list. */
   const resetRun = () => {
+    cancelLoad()
     setSimTime(0)
     setVcd(null)
     session.setWaves([])
@@ -207,6 +214,7 @@ export function useSimulation(d: SimulationDeps) {
   }
 
   const restart = () => {
+    cancelLoad()
     setSimTime(0)
     setVcd(null)
     log('cmd', 'restart')

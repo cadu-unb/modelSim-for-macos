@@ -6,7 +6,7 @@ import { clipboard, ipcMain, shell, type BrowserWindow } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { INVOKE_METHODS, PERF_ENV, type Handlers } from '@shared/contract'
+import { INVOKE_METHODS, type Handlers } from '@shared/contract'
 import { compileFiles } from '../ghdl/compile'
 import { forceWrapper } from '../ghdl/forceWrapper'
 import { stopCurrent } from '../ghdl/process'
@@ -64,6 +64,15 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
     setLastProject: (dir) => setLastProject(dir),
     listProject: (dir) => listProject(dir),
     readFile: (path) => readFile(path, 'utf8'),
+    readFileIfExists: async (path) => {
+      try {
+        return await readFile(path, 'utf8')
+      } catch (e) {
+        // only a missing file is an expected answer; any other failure is still an error
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw e
+      }
+    },
     writeFile: async (path, content) => {
       mkdirSync(dirname(path), { recursive: true })
       await writeFile(path, content, 'utf8')
@@ -97,7 +106,7 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
     stop: () => stopCurrent(),
 
     // --- window ---
-    windowInfo: () => ({ ...windowInfo(), perf: process.env[PERF_ENV] === '1' }),
+    windowInfo: () => windowInfo(),
     appCommand: (cmd) => {
       runAppCommand(cmd)
     }

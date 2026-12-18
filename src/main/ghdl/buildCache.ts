@@ -29,6 +29,11 @@ export function isElaborated(wd: string, key: string): boolean {
   return elaboratedKeys.get(wd) === key
 }
 
+/** Forget the elaboration recorded for `wd`: no key is elaborated there until the next `markElaborated`. */
+export function clearElaborated(wd: string): void {
+  elaboratedKeys.delete(wd)
+}
+
 /** Record `key` as the last successful elaboration of `wd`, replacing the previous one. */
 export function markElaborated(wd: string, key: string): void {
   elaboratedKeys.set(wd, key)

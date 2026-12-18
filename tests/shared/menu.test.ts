@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { MenuAction } from '../../src/shared/contract'
-import { formatAccelerator, matchAccelerator, MENU, type KeyStroke } from '../../src/shared/menu'
+import { entryForKey, entryToRun, formatAccelerator, matchAccelerator, MENU, type KeyStroke } from '../../src/shared/menu'
 
 const key = (k: string, mods: Partial<Omit<KeyStroke, 'key'>> = {}): KeyStroke => ({
   key: k,
@@ -8,6 +8,7 @@ const key = (k: string, mods: Partial<Omit<KeyStroke, 'key'>> = {}): KeyStroke =
   metaKey: false,
   shiftKey: false,
   altKey: false,
+  repeat: false,
   ...mods
 })
 
@@ -89,5 +90,37 @@ describe('MENU', () => {
   it('gives each accelerator to a single item', () => {
     const accels = entries.flatMap((i) => ('accelerator' in i && i.accelerator ? [i.accelerator] : []))
     expect(new Set(accels).size).toBe(accels.length)
+  })
+
+  it('closes the window with CmdOrCtrl+W', () => {
+    const close = entries.find((i) => 'label' in i && i.label === 'Close Window')
+    expect(close).toMatchObject({ command: 'close', accelerator: 'CmdOrCtrl+W' })
+  })
+})
+
+describe('entryToRun', () => {
+  it('gives the entry of a first key press', () => {
+    expect(entryToRun(key('b', { ctrlKey: true }), 'linux')).toMatchObject({ action: 'compile' })
+    expect(entryToRun(key('w', { ctrlKey: true }), 'linux')).toMatchObject({ command: 'close' })
+    expect(entryToRun(key('F9', { shiftKey: true }), 'linux')).toMatchObject({ action: 'run-all' })
+  })
+
+  it('gives nothing for a key that is no shortcut', () => {
+    expect(entryToRun(key('b'), 'linux')).toBeUndefined()
+    expect(entryToRun(key('j', { ctrlKey: true }), 'linux')).toBeUndefined()
+  })
+
+  it('gives nothing while the key is held down, though the key still belongs to an entry', () => {
+    const held = key('b', { ctrlKey: true, repeat: true })
+    expect(entryToRun(held, 'linux')).toBeUndefined()
+    expect(entryForKey(held, 'linux')).toMatchObject({ action: 'compile' })
+    for (const m of MENU)
+      for (const i of m.items)
+        if (!('separator' in i) && i.accelerator) {
+          const parts = i.accelerator.split('+')
+          const ev = key(parts[parts.length - 1], { ctrlKey: parts.includes('CmdOrCtrl'), shiftKey: parts.includes('Shift'), altKey: parts.includes('Alt') })
+          expect(entryToRun(ev, 'linux')).toBe(i)
+          expect(entryToRun({ ...ev, repeat: true }, 'linux')).toBeUndefined()
+        }
   })
 })

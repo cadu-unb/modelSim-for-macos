@@ -1,7 +1,7 @@
 /** The single application window and the channel used to push events to it. */
 import { BrowserWindow, screen, shell } from 'electron'
 import { join } from 'node:path'
-import { EVENTS, type AppCommand, type LogKind, type MenuAction, type WindowInfo } from '@shared/contract'
+import { EVENTS, PERF_ENV, type AppCommand, type LogKind, type MenuAction, type WindowInfo } from '@shared/contract'
 import { initialWindowSize } from './windowSize'
 
 const DESIRED_SIZE = { width: 1500, height: 940 }
@@ -49,18 +49,29 @@ export function createWindow(): BrowserWindow {
   return win
 }
 
-/** Describe the window to the interface: platform, who draws the frame and whether it is maximized. */
+/**
+ * Describe the window to the interface: platform, who draws the frame, whether it is maximized
+ * and whether time measurement is on.
+ */
 export function windowInfo(): WindowInfo {
   const platform = isMac ? 'darwin' : process.platform === 'win32' ? 'win32' : 'linux'
-  return { platform, customFrame, maximized: win?.isMaximized() ?? false }
+  return { platform, customFrame, maximized: win?.isMaximized() ?? false, perf: process.env[PERF_ENV] === '1' }
 }
 
-/** Run a window control requested by the interface's title bar. */
-export function appCommand(cmd: AppCommand) {
+/** The commands of `AppCommand` that act on the window frame itself. */
+export type WindowCommand = Extract<AppCommand, 'minimize' | 'toggle-maximize' | 'close'>
+
+/** Run a window control requested by the interface's title bar or by a menu item. */
+export function appCommand(cmd: WindowCommand) {
   if (!win) return
-  if (cmd === 'minimize') win.minimize()
-  else if (cmd === 'toggle-maximize') win.isMaximized() ? win.unmaximize() : win.maximize()
-  else win.close()
+  switch (cmd) {
+    case 'minimize':
+      return win.minimize()
+    case 'toggle-maximize':
+      return win.isMaximized() ? win.unmaximize() : win.maximize()
+    case 'close':
+      return win.close()
+  }
 }
 
 /** Push a Transcript line to the interface. */

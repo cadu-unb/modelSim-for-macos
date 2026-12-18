@@ -20,8 +20,10 @@ export function useSession(dir: string | null, top: string, log: Log) {
     if (!dir || !top) return
     const key = `${dir}|${top}`
     api
-      .readFile(sessionPath(dir, top))
+      .readFileIfExists(sessionPath(dir, top))
       .then((text) => {
+        // no file yet: this project and top have no saved session
+        if (text === null) return
         const s = parseSession(text)
         if (s.waves) setWaves(s.waves)
         if (s.forces) {

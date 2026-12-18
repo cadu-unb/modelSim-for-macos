@@ -8,19 +8,21 @@ Comandos de commit prontos, para colar no terminal do Ubuntu (o commit é feito 
 
 Em ordem de execução: o que deve ser commitado primeiro está no topo.
 
-### Revisa o plano depois dos blocos 01 e 02
-Decisões D2 a D5 fechadas; ordem nova e fases novas (testes de interface, arranjo dos painéis, temas, Start Simulation). Cole:
+### Implementa o bloco 06 (arremates e testes de interface)
+Pendências dos blocos 01 e 02 fechadas e testes de interface rodando em tela virtual; duas fases aprovadas com ressalvas. Cole:
 
 ```bash
-git add CHANGELOG.md _docs/_plan
+git add CHANGELOG.md package.json scripts/ui-test.mjs src/main src/shared src/renderer/src tests docs/arquitetura.md _docs/documentos _docs/_plan
 git commit -F - <<'EOF'
-plan: revisa o plano depois dos blocos 01 e 02
+feat: implementa o bloco 06 (arremates e testes de interface)
 
-- decisões D2 a D5 registradas; ordem de execução 06, 03, 07, 04, 05
-- bloco 06: pendências dos blocos 01 e 02 e testes de interface em tela virtual (npm run test:ui)
-- bloco 07 novo: painéis que mudam de lugar, arrastar para encaixar, tema claro e escuro
-- bloco 04 ganha o diálogo Start Simulation; bloco 03 ganha a tabela de posições das linhas e a pintura rápida de ondas grandes
-- fases de interface passam a exigir roteiro de interface e captura de tela
+- npm run test:ui: roteiros de interface em tela virtual (xvfb), sobre cópia temporária do exemplo, com captura de tela
+- cinco roteiros iniciais: barra de título e menus, simular, arrastar cursor, rolagem do Transcript, atalho de compilar
+- Ctrl+W fecha a janela; segurar um atalho não repete a ação
+- abrir projeto sem sessão salva não imprime mais erro no terminal
+- limpar ou reiniciar durante a carga de uma onda não pinta a onda antiga
+- elaboração que falha não deixa executável antigo marcado como válido
+- docs/arquitetura.md atualizado com o que os blocos 01 e 02 criaram
 EOF
 git push origin main
 ```
@@ -29,7 +31,6 @@ git push origin main
 
 Em ordem de execução. Cada bloco vira uma entrada em "Pendentes" quando for concluído. Detalhes em [_docs/_plan/Implementacao/indice.md](_docs/_plan/Implementacao/indice.md).
 
-- **Bloco 06 · Arremates**: pendências dos blocos 01 e 02 (`Ctrl+W`, tecla segurada, erro de sessão no terminal, documento de arquitetura) e testes de interface que rodam sem abrir janela.
 - **Bloco 03 · Janela de ondas**: divisores, seleção múltipla, grupos, vários cursores, busca, cor e base por sinal, `wave.do`, exportar imagem, pintura rápida de ondas grandes.
 - **Bloco 07 · Arranjo e temas**: painéis que mudam de lugar, somem e voltam; arrastar para encaixar; tema claro e tema escuro.
 - **Bloco 04 · Janelas e comandos do ModelSim**: abas Project / Library / sim, painel Objects com valores, compilar só o que mudou, roteiros `.do`, diálogo Start Simulation.
@@ -39,6 +40,8 @@ Em ordem de execução. Cada bloco vira uma entrada em "Pendentes" quando for co
 
 Mais recente no topo: data, hash e assunto do commit.
 
+- 2026-12-17 · `3443bdf` · plan: revisa o plano depois dos blocos 01 e 02 (2º commit: retornos e verificação parciais do bloco 06)
+- 2026-12-17 · `d9d545e` · plan: revisa o plano depois dos blocos 01 e 02
 - 2026-12-10 · `ef5322c` · feat: implementa o bloco 02 (fluidez) (2º commit: revisão do plano e dúvidas D2 a D5)
 - 2026-12-10 · `201a344` · feat: implementa o bloco 02 (fluidez)
 - 2026-12-10 · `a828fb2` · feat: implementa o bloco 01 (casca da janela)

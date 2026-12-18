@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bumpCompile, elaborationKey, isElaborated, markElaborated } from '../../src/main/ghdl/buildCache'
+import { bumpCompile, clearElaborated, elaborationKey, isElaborated, markElaborated } from '../../src/main/ghdl/buildCache'
 
 describe('buildCache', () => {
   it('keeps the key while nothing changes', () => {
@@ -40,5 +40,18 @@ describe('buildCache', () => {
 
     bumpCompile('/p/d')
     expect(isElaborated('/p/d', elaborationKey('/p/d', 'force_tb', 'tb'))).toBe(false)
+  })
+
+  it('forgets the elaboration of a work directory when clearElaborated is called for it', () => {
+    const key = elaborationKey('/p/f', 'top')
+    const other = elaborationKey('/p/g', 'top')
+    markElaborated('/p/f', key)
+    markElaborated('/p/g', other)
+    clearElaborated('/p/f')
+    expect(isElaborated('/p/f', key)).toBe(false)
+    expect(isElaborated('/p/g', other)).toBe(true)
+
+    markElaborated('/p/f', key)
+    expect(isElaborated('/p/f', key)).toBe(true)
   })
 })
