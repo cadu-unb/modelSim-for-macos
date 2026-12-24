@@ -7,7 +7,7 @@
 import { script, transcriptLines, waitFor, waitUntil } from './helpers.mjs'
 
 const LINES = transcriptLines()
-const STATUS = `Object.fromEntries([...document.querySelectorAll('.left .project .file')].map((f) => [f.querySelector('.fname').textContent.trim(), f.querySelector('.st').className.replace('st ', '') + f.querySelector('.st').textContent]))`
+const STATUS = `Object.fromEntries([...document.querySelectorAll('.panel-project .project .file')].map((f) => [f.querySelector('.fname').textContent.trim(), f.querySelector('.st').className.replace('st ', '') + f.querySelector('.st').textContent]))`
 
 export default {
   name: 'compile-modes',
@@ -28,13 +28,13 @@ export default {
     }
     /** change the testbench on disk, as another program would, and refresh the file list */
     const touchTestbench = async () => {
-      const path = document.querySelector('.left .project .panel-title span[title]').title + '/counter_tb.vhd'
+      const path = document.querySelector('.panel-project .project .panel-title span[title]').title + '/counter_tb.vhd'
       await window.api.writeFile(path, (await window.api.readFile(path)) + '-- changed outside the app\\n')
-      document.querySelector('.left .project button[title="Refresh file list"]').click()
+      document.querySelector('.panel-project .project button[title="Refresh file list"]').click()
       await ${waitUntil(`${STATUS}['counter_tb.vhd'].startsWith('stale')`)}
     }
 
-    await ${waitFor('.left .project .file')}
+    await ${waitFor('.panel-project .project .file')}
     await ${waitUntil(`button('Compile') && !button('Compile').disabled`)}
     const toolbar = ['Compile', 'Compile All'].map((l) => !!button(l))
 

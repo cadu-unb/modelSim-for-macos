@@ -1,22 +1,24 @@
 /**
- * Wave window: toolbar, search bar (Ctrl+F), Objects panel, signal list and the canvas with ruler and cursors, and the cursor panel under them.
+ * Wave window: toolbar, search bar (Ctrl+F), signal list and the canvas with ruler and cursors, and the cursor panel under them.
+ * The Objects panel is not drawn here: it is a panel of the app, and the Objects button of the toolbar only asks to show or hide it.
  * It also hands the caller, through `imageSource`, the function that renders what is visible as a PNG image (see `exportImage.ts`).
  * State that must survive a new simulation (the list of signals, dividers and groups) is owned by the caller via
- * `waves` / `onWavesChange`; the cursors are loaded from `cursors` and reported by `onCursorsChange`; the selection (a set of rows and an anchor, see `selection.ts`) lives here. Zoom, cursors and scroll live in a
- * `waveView` store outside React: changing them repaints the canvas without rendering this component.
+ * `waves` / `onWavesChange`; the cursors are loaded from `cursors` and reported by `onCursorsChange`; the selection (a set of rows and an anchor, see `selection.ts`) lives here. Zoom, cursors and scroll live in the
+ * `waveView` store the caller creates (the Objects panel reads the active cursor from it): changing them repaints the canvas without rendering this component.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { findEdge } from '@shared/waveform/search'
 import { formatTime } from '@shared/waveform/time'
-import type { PortMode } from '@shared/vhdl/scan'
-import type { VcdData, VcdSignal } from '@shared/waveform/vcd'
+import type { VcdData } from '@shared/waveform/vcd'
 import { formatMs, lastMs, perfEnabled, perfLog, sinceMark, time } from '../../services/perf'
 import { CursorsIcon, FitIcon, ListIcon, MinusIcon, PlusIcon } from '../../ui/icons'
+import { WAVE_PALETTES } from '../../ui/theme'
+import { useTheme } from '../../ui/useTheme'
 import CursorPanel from './CursorPanel'
 import { addCursor, cursorNear, moveCursor, nearestCursor, type Cursor } from './cursors'
 import { drawWaves } from './draw'
 import { waveImagePng, type ImageBackground } from './exportImage'
-import ObjectsPanel, { SIGNALS_DRAG_TYPE } from './ObjectsPanel'
+import { SIGNALS_DRAG_TYPE } from './ObjectsPanel'
 import SearchBar from './SearchBar'
 import * as sel from './selection'
 import SignalList, { type SelectMode } from './SignalList'
@@ -26,7 +28,7 @@ import { NAME_W, VALUE_W, useColumnWidths } from './useColumnWidths'
 import WaveContextMenu from './WaveContextMenu'
 import * as items from './waveItems'
 import type { WaveItem } from './waveItems'
-import { activeCursorOf, createWaveView, type WaveView } from './waveView'
+import { activeCursorOf, type WaveView } from './waveView'
 
 /**
  * Render the visible part of the wave window as a PNG image with this background; gives the file
@@ -72,10 +74,12 @@ interface Props {
   imageSource?: { current: WaveImageSource | null }
   /** kept pointing at the actions of the current state; null while this component is not mounted */
   control?: { current: WaveControl | null }
-  /** scope key of the current instance, chosen in the sim tab of the side panel ('' = the first one) */
-  instance: string
-  /** port name (lower case) → mode, for the entity of the current instance; empty when it is not known */
-  ports: ReadonlyMap<string, PortMode>
+  /** zoom, cursors and scroll of this window; owned by the caller, which shares it with the Objects panel */
+  waveView: WaveView
+  /** the Objects panel of the app is shown: the Objects button is drawn pressed */
+  objectsShown: boolean
+  /** the Objects button of the toolbar was pressed */
+  onToggleObjects: () => void
 }
 
 /** How close to the line of a cursor, in pixels, a click picks that cursor instead of moving the active one. */
@@ -130,20 +134,19 @@ function ValueHeader({ waveView, width }: { waveView: WaveView; width: number })
   )
 }
 
-export default function Waveform({ data, waves, onWavesChange, title, forced, onForce, onNoForce, onInsertDivider, onRenameDivider, onGroup, onRenameGroup, cursors: sessionCursors, onCursorsChange, onExportImage, imageSource, control, instance, ports }: Props) {
+export default function Waveform({ data, waves, onWavesChange, title, forced, onForce, onNoForce, onInsertDivider, onRenameDivider, onGroup, onRenameGroup, cursors: sessionCursors, onCursorsChange, onExportImage, imageSource, control, waveView, objectsShown, onToggleObjects }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rulerRef = useRef<HTMLCanvasElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 600, h: 300 })
-  const storeRef = useRef<WaveView | null>(null)
-  const waveView = (storeRef.current ??= createWaveView())
   const [selection, setSelection] = useState(sel.EMPTY)
   const [menu, setMenu] = useState<{ x: number; y: number; row: number } | null>(null)
-  const [showObjects, setShowObjects] = useState(true)
   const [searchOpen, setSearchOpen] = useState(false)
   const { nameW, valueW, setWidths, startResize } = useColumnWidths()
+  // the canvases cannot read CSS variables: a change of theme repaints them with the other palette
+  const palette = WAVE_PALETTES[useTheme()]
 
   // Time measurement (services/perf.ts): counters of the current cursor drag and the data already
   // reported as painted. Only touched while measurement is on.
@@ -212,7 +215,7 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
     ro.observe(el)
     setSize({ w: el.clientWidth, h: el.clientHeight })
     return () => ro.disconnect()
-  }, [showObjects, !!data])
+  }, [!!data])
 
   // ---------- drawing ----------
   // The painter reads the store when the frame runs; what comes from React (size, rows, selection)
@@ -245,7 +248,8 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
         cursors,
         activeCursor,
         end,
-        timescaleFs: ts
+        timescaleFs: ts,
+        palette
       }
       time('draw', () => drawWaves(scene))
       if (!perfEnabled()) return
@@ -262,7 +266,7 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
       }
     }
     scheduleDraw()
-  }, [size, rows, layout, selection, end, ts, waveView, scheduleDraw])
+  }, [size, rows, layout, selection, end, ts, palette, waveView, scheduleDraw])
 
   useEffect(() => {
     const unsubscribe = waveView.subscribe(scheduleDraw)
@@ -413,7 +417,7 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
     }
     el.addEventListener('wheel', h, { passive: false })
     return () => el.removeEventListener('wheel', h)
-  }, [showObjects, !!data])
+  }, [!!data])
 
   // ---------- search ----------
   /** Open the search bar; when it is already open, put the focus back on its field. */
@@ -488,11 +492,6 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
     e.preventDefault()
   }
 
-  const addSignals = (sigs: VcdSignal[]) => {
-    const next = items.addSignals(waves, sigs)
-    if (next !== waves) onWavesChange(next)
-  }
-
   /** Signals dragged from the Objects panel were dropped on the signal list: insert them before the row under the mouse, or at the end below the rows. */
   const onDropSignals = (e: React.DragEvent<HTMLDivElement>) => {
     const text = e.dataTransfer.getData(SIGNALS_DRAG_TYPE)
@@ -513,7 +512,7 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
   return (
     <div className="wave" ref={rootRef} tabIndex={0} onKeyDown={onKey} onClick={() => setMenu(null)}>
       <div className="wave-toolbar">
-        <button title="Show/hide objects (signals browser)" className={showObjects ? 'on' : ''} onClick={() => setShowObjects((s) => !s)}>
+        <button title="Show/hide objects (signals browser)" className={'objects-toggle' + (objectsShown ? ' on' : '')} onClick={onToggleObjects}>
           <ListIcon /> Objects
         </button>
         <span className="sep" />
@@ -540,7 +539,6 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
           <SearchBar rows={rows} anchor={selection.anchor} sig={anchorRow?.sig} waveView={waveView} onSelectRow={selectRow} onGoto={gotoTime} onClose={closeSearch} />
         )}
         <div className="wave-body">
-          {showObjects && <ObjectsPanel data={data} instance={instance} ports={ports} waveView={waveView} onAdd={addSignals} />}
           <div className="wave-grid">
             <div className="wave-head">
               <div style={{ width: nameW, position: 'relative' }}>

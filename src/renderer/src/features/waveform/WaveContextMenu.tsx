@@ -5,7 +5,9 @@
  */
 import { Fragment, useState, type ReactNode } from 'react'
 import { RADIX_LABEL, type Radix } from '@shared/waveform/radix'
-import { WAVE_COLOR_NAMES, WAVE_COLORS, type WaveColor } from './theme'
+import { WAVE_PALETTES } from '../../ui/theme'
+import { useTheme } from '../../ui/useTheme'
+import { WAVE_COLOR_NAMES, type WaveColor } from './theme'
 import type { RowHeight } from './waveItems'
 
 interface CommonProps {
@@ -65,6 +67,8 @@ const capitalized = (s: string) => s[0].toUpperCase() + s.slice(1)
 export default function WaveContextMenu(p: Props) {
   /** label of the submenu that is open, if any */
   const [openSub, setOpenSub] = useState<string | null>(null)
+  /** the swatches show the colors as the wave paints them in the theme on screen */
+  const signalColors = WAVE_PALETTES[useTheme()].signals
   /** Entry that opens a submenu beside it, on hover or click; choosing an entry of the submenu closes the whole menu. */
   const submenu = (label: string, children: ReactNode) => (
     <div className={'ctx-item sub' + (openSub === label ? ' open' : '')} onMouseEnter={() => setOpenSub(label)} onClick={() => setOpenSub(label)}>
@@ -131,7 +135,7 @@ export default function WaveContextMenu(p: Props) {
               p.onClose()
             }}
           >
-            <span className="ctx-swatch" style={{ background: WAVE_COLORS[c] }} />
+            <span className="ctx-swatch" style={{ background: signalColors[c] }} />
             {capitalized(c)}
           </div>
         ))

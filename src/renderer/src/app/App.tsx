@@ -1,9 +1,12 @@
 /**
  * Root component. It composes the feature hooks, connects them where one feature needs another
- * (e.g. compiling saves the editors), executes Transcript commands and lays out the window.
+ * (e.g. compiling saves the editors), executes Transcript commands and lays out the window: the
+ * fixed center (editor and wave tabs) and, around it, the movable panels placed by the arrangement
+ * of `ui/layout.ts`.
  * Feature logic lives in features/*; this file should only wire and render.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { GhdlStatus, MenuAction, WindowInfo } from '@shared/contract'
 import { entryForKey, entryToRun, type MenuEntry } from '@shared/menu'
 import type { ProjectFile } from '@shared/project'
@@ -28,16 +31,25 @@ import { HELP } from '../features/transcript/help'
 import Transcript from '../features/transcript/Transcript'
 import { useTranscript } from '../features/transcript/useTranscript'
 import type { ImageBackground } from '../features/waveform/exportImage'
+import ObjectsPanel from '../features/waveform/ObjectsPanel'
 import Waveform, { type WaveControl, type WaveImageSource } from '../features/waveform/Waveform'
 import { useInstancePorts } from '../features/waveform/useInstancePorts'
 import { fromWaveDo, matchKeyCase, toWaveDo } from '../features/waveform/waveFormat'
+import { createWaveView } from '../features/waveform/waveView'
 import { addDividerToGroup, addSignals, addToGroup, groupItems, insertDivider, matchSignals, renameDivider, renameGroup, setRadixAll, signalKey } from '../features/waveform/waveItems'
 import { CloseIcon, WaveIcon } from '../ui/icons'
+import DropZones, { usePanelDrag } from '../ui/DropZones'
+import { movePanel, PANELS, panelsIn, REGIONS, reorderPanel, resetLayout, togglePanel, type Layout, type PanelId } from '../ui/layout'
+import Panel from '../ui/Panel'
+import type { ThemeChoice } from '../ui/theme'
+import { setThemeChoice, useThemeChoice } from '../ui/useTheme'
 import ExportImageDialog from './ExportImageDialog'
 import PromptDialog, { type Prompt } from './PromptDialog'
+import RegionView from './RegionView'
 import StatusBar from './StatusBar'
 import TitleBar from './TitleBar'
 import Toolbar from './Toolbar'
+import { useLayout } from './useLayout'
 import { useSplitters } from './useSplitters'
 
 const fileName = (p: string) => p.split('/').pop()!
@@ -69,6 +81,21 @@ const SIDE_TABS: { id: SideTab; label: string }[] = [
   { id: 'sim', label: 'sim' }
 ]
 
+/** Menu item (View menu) that shows or hides each movable panel. */
+const PANEL_ACTION = { project: 'toggle-project', objects: 'toggle-objects', transcript: 'toggle-transcript' } as const satisfies Record<PanelId, MenuAction>
+
+/** Menu item (View menu) that chooses each theme. */
+const THEME_ACTION = { dark: 'theme-dark', light: 'theme-light', system: 'theme-system' } as const satisfies Record<ThemeChoice, MenuAction>
+
+/** What can take the whole window below the toolbar: a movable panel or the center (editor and wave tabs). */
+type Maximized = PanelId | 'center'
+
+/** One detached element per movable panel: the panel is drawn into it, and the region it is in holds it. */
+const createPanelHosts = (): Record<PanelId, HTMLElement> => {
+  const host = () => Object.assign(document.createElement('div'), { className: 'panel-host' })
+  return { project: host(), objects: host(), transcript: host() }
+}
+
 export default function App() {
   const { lines, log, clear } = useTranscript()
   const project = useProject()
@@ -90,11 +117,53 @@ export default function App() {
     showWave: () => editor.setActive(WAVE_TAB),
     session
   })
-  const { leftW, bottomH, drag } = useSplitters()
+  const { layout, change } = useLayout()
+  const themeChosen = useThemeChoice()
+  /** the area that takes the whole window below the toolbar, if any; screen state, not saved */
+  const [maximized, setMaximized] = useState<Maximized | null>(null)
+  /** Replace the arrangement; the new one is shown, so a maximized area is restored. */
+  const changeLayout = useCallback(
+    (fn: (layout: Layout) => Layout) => {
+      setMaximized(null)
+      change(fn)
+    },
+    [change]
+  )
+  const { drag } = useSplitters(layout, changeLayout)
+  const panelDrag = usePanelDrag(layout, (panel, region, position) =>
+    changeLayout((l) => (position === null ? movePanel(l, panel, region) : reorderPanel(l, panel, region, position)))
+  )
+  // A panel is drawn into its own element, which the region of the panel holds: moving the panel
+  // moves that element, so the panel keeps its state (the text being typed in the Transcript).
+  const [panelHosts] = useState(createPanelHosts)
+  useLayoutEffect(() => {
+    for (const p of PANELS) panelHosts[p].classList.toggle('maximized', maximized === p)
+  }, [maximized, panelHosts])
+  const toggleMaximized = (area: Maximized) => setMaximized((m) => (m === area ? null : area))
+  /** View → Maximize Active Panel: restore what is maximized; otherwise maximize the panel that has the keyboard focus, or the center. */
+  const maximizeActive = () =>
+    setMaximized((m) => {
+      if (m) return null
+      const panel = document.activeElement?.closest('.panel')
+      return PANELS.find((p) => panel?.classList.contains(`panel-${p}`)) ?? 'center'
+    })
+  const dialogOpen = useRef(false)
+  // Esc restores a maximized area, unless the key was for a dialog
+  useEffect(() => {
+    if (!maximized) return
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !ev.defaultPrevented && !dialogOpen.current) setMaximized(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [maximized])
+  /** zoom, cursors and scroll of the wave window; here because the Objects panel reads the active cursor */
+  const [waveView] = useState(createWaveView)
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [exportingImage, setExportingImage] = useState(false)
   /** the Start Simulation dialog is open */
   const [startingSim, setStartingSim] = useState(false)
+  dialogOpen.current = !!prompt || exportingImage || startingSim
   /** set by the wave window: renders what it shows as a PNG image */
   const waveImage = useRef<WaveImageSource | null>(null)
   /** set by the wave window: its zoom actions and the time of its active cursor */
@@ -194,7 +263,7 @@ export default function App() {
     log('info', `Top-level set to ${name}.`)
   }
 
-  /** sim tab: double-click on an instance adds its signals to the wave. */
+  /** sim tab (double-click on an instance) and Objects panel: add signals to the wave and show it. */
   const addInstanceSignals = (signals: VcdSignal[]) => {
     session.setWaves((ws) => addSignals(ws, signals))
     editor.setActive(WAVE_TAB)
@@ -562,6 +631,8 @@ export default function App() {
         return sim.noforce(c.names)
       case 'std':
         return sim.setStd(c.std)
+      case 'theme':
+        return setThemeChoice(c.theme)
       case 'write-format':
         return withFile(c.path, async (path) => {
           await api.writeFile(path, toWaveDo(session.waves))
@@ -629,6 +700,10 @@ export default function App() {
     'export-wave-image': !sim.vcd
   }
   const isMenuItemDisabled = (item: MenuEntry) => 'action' in item && !!disabledActions[item.action]
+  /** a panel item of the View menu is marked while its panel is shown; a theme item, while its theme is the chosen one */
+  const isMenuItemChecked = (item: MenuEntry) =>
+    'action' in item && (PANELS.some((p) => PANEL_ACTION[p] === item.action && layout.panels[p].visible) || THEME_ACTION[themeChosen] === item.action)
+  const togglePanelShown = (panel: PanelId) => changeLayout((l) => togglePanel(l, panel))
 
   const handlers = useRef<Record<MenuAction, () => void>>({} as never)
   handlers.current = {
@@ -648,7 +723,15 @@ export default function App() {
     'new-file': () => void newFile(),
     'save-wave-format': () => void saveWaveFormat(),
     'load-wave-format': () => void loadWaveFormat(),
-    'export-wave-image': exportImageDialog
+    'export-wave-image': exportImageDialog,
+    'toggle-project': () => togglePanelShown('project'),
+    'toggle-objects': () => togglePanelShown('objects'),
+    'toggle-transcript': () => togglePanelShown('transcript'),
+    'reset-layout': () => changeLayout(resetLayout),
+    'maximize-panel': maximizeActive,
+    'theme-dark': () => setThemeChoice('dark'),
+    'theme-light': () => setThemeChoice('light'),
+    'theme-system': () => setThemeChoice('system')
   }
   useEffect(() => api.onMenu((a) => handlers.current[a]?.()), [])
 
@@ -678,13 +761,80 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [windowInfo])
 
+  // ---------- movable panels ----------
+  /** header and content of each movable panel */
+  const panelViews: Record<PanelId, { title: ReactNode; className?: string; body: ReactNode }> = {
+    project: {
+      // the tabs stand for the title
+      title: (
+        <div className="side-tabs">
+          {SIDE_TABS.map((t) => (
+            <button
+              key={t.id}
+              className={'side-tab' + (shownSideTab === t.id ? ' active' : '')}
+              disabled={t.id === 'sim' && !sim.vcd}
+              onClick={() => setSideTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ),
+      body: (
+        <div className="side-body">
+          {shownSideTab === 'project' && (
+            <ProjectPanel
+              dir={project.dir}
+              files={project.files}
+              status={sim.status}
+              active={editor.active}
+              dirty={editor.dirty}
+              onOpen={(p) => editor.openFile(p)}
+              onContextMenu={fileMenu}
+              onOpenFolder={openFolder}
+              onNewProject={newProject}
+              onOpenFile={openFileOrAdd}
+              onNewFile={newFile}
+              onRefresh={() => project.refresh()}
+            />
+          )}
+          {shownSideTab === 'library' && (
+            <LibraryPanel files={project.files} status={sim.status} top={project.top} onTop={setTopFromLibrary} onOpen={(p) => editor.openFile(p)} />
+          )}
+          {shownSideTab === 'sim' && sim.vcd && <SimPanel data={sim.vcd} instance={instance} onSelect={setInstance} onAdd={addInstanceSignals} />}
+        </div>
+      )
+    },
+    objects: {
+      title: 'Objects',
+      body: sim.vcd ? (
+        <ObjectsPanel data={sim.vcd} instance={instance} ports={instancePorts} waveView={waveView} onAdd={addInstanceSignals} />
+      ) : (
+        <div className="dim pad">No simulation loaded — run first.</div>
+      )
+    },
+    transcript: {
+      title: 'Transcript',
+      // `bottom` is the class the smoke test and the interface scripts find the command field by, in any region
+      className: 'bottom',
+      body: <Transcript lines={lines} prompt={sim.vcd ? 'VSIM>' : 'ModelSim>'} onCommand={(raw) => void runCommand(raw)} onJump={(f, l, c) => editor.openFile(f, l, c)} />
+    }
+  }
+  const [left, right, bottom] = REGIONS.map((region) => {
+    const panels = panelsIn(layout, region)
+    return panels.length ? <RegionView region={region} panels={panels} size={layout.sizes[region]} hosts={panelHosts} /> : null
+  })
+
   // ---------- layout ----------
   return (
-    <div
-      className={'app' + (windowInfo ? ` platform-${windowInfo.platform}` : '')}
-      style={{ gridTemplateColumns: `${leftW}px 4px 1fr`, gridTemplateRows: `30px 44px 1fr 4px ${bottomH}px 22px` }}
-    >
-      <TitleBar info={windowInfo} projectDir={project.dir} isMenuItemDisabled={isMenuItemDisabled} onMenuItem={(item) => runMenuItem.current(item)} />
+    <div className={'app' + (windowInfo ? ` platform-${windowInfo.platform}` : '')}>
+      <TitleBar
+        info={windowInfo}
+        projectDir={project.dir}
+        isMenuItemDisabled={isMenuItemDisabled}
+        isMenuItemChecked={isMenuItemChecked}
+        onMenuItem={(item) => runMenuItem.current(item)}
+      />
       <Toolbar
         platform={windowInfo?.platform ?? null}
         hasProject={hasProject}
@@ -712,106 +862,94 @@ export default function App() {
         onOpenVcd={sim.openVcd}
       />
 
-      <aside className="left">
-        <div className="side-tabs">
-          {SIDE_TABS.map((t) => (
-            <button
-              key={t.id}
-              className={'side-tab' + (shownSideTab === t.id ? ' active' : '')}
-              disabled={t.id === 'sim' && !sim.vcd}
-              onClick={() => setSideTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="side-body">
-          {shownSideTab === 'project' && (
-            <ProjectPanel
-              dir={project.dir}
-              files={project.files}
-              status={sim.status}
-              active={editor.active}
-              dirty={editor.dirty}
-              onOpen={(p) => editor.openFile(p)}
-              onContextMenu={fileMenu}
-              onOpenFolder={openFolder}
-              onNewProject={newProject}
-              onOpenFile={openFileOrAdd}
-              onNewFile={newFile}
-              onRefresh={() => project.refresh()}
-            />
-          )}
-          {shownSideTab === 'library' && (
-            <LibraryPanel files={project.files} status={sim.status} top={project.top} onTop={setTopFromLibrary} onOpen={(p) => editor.openFile(p)} />
-          )}
-          {shownSideTab === 'sim' && sim.vcd && <SimPanel data={sim.vcd} instance={instance} onSelect={setInstance} onAdd={addInstanceSignals} />}
-        </div>
-      </aside>
-      <div className="resizer x" onMouseDown={drag('x')} />
-
-      <main className="center">
-        <div className="tabs">
-          <div className={'tab wave-tab' + (editor.active === WAVE_TAB ? ' active' : '')} onClick={() => editor.setActive(WAVE_TAB)}>
-            <WaveIcon /> Wave
-          </div>
-          {editor.tabs.map((t) => (
-            <div key={t.path} className={'tab' + (editor.active === t.path ? ' active' : '')} onClick={() => editor.setActive(t.path)} title={t.path}>
-              {fileName(t.path)}
-              {t.content !== t.saved ? ' •' : ''}
-              <span
-                className="close"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  editor.closeTab(t.path)
-                }}
-              >
-                <CloseIcon />
-              </span>
+      <div className={'workspace' + (maximized ? ' maximized' : '')}>
+        {left}
+        {left && <div className="resizer x" onMouseDown={drag('left')} />}
+        <div className="middle">
+          <main className={'center' + (maximized === 'center' ? ' maximized' : '')}>
+            <div className="tabs" onDoubleClick={(e) => !(e.target as Element).closest('.close') && toggleMaximized('center')}>
+              <div className={'tab wave-tab' + (editor.active === WAVE_TAB ? ' active' : '')} onClick={() => editor.setActive(WAVE_TAB)}>
+                <WaveIcon /> Wave
+              </div>
+              {editor.tabs.map((t) => (
+                <div key={t.path} className={'tab' + (editor.active === t.path ? ' active' : '')} onClick={() => editor.setActive(t.path)} title={t.path}>
+                  {fileName(t.path)}
+                  {t.content !== t.saved ? ' •' : ''}
+                  <span
+                    className="close"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      editor.closeTab(t.path)
+                    }}
+                  >
+                    <CloseIcon />
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="content">
-          <div className="pane" style={{ display: editor.active === WAVE_TAB ? 'flex' : 'none' }}>
-            <Waveform
-              data={sim.vcd}
-              waves={session.waves}
-              onWavesChange={session.setWaves}
-              title={sim.vcdTitle}
-              forced={new Set(session.forces.map((f) => `/${project.top}/${f.signal}`))}
-              onForce={forceDialog}
-              onNoForce={(key) => void runCommand(`noforce ${key.split('/').pop()}`)}
-              onInsertDivider={insertDividerDialog}
-              onRenameDivider={renameDividerDialog}
-              onGroup={groupDialog}
-              onRenameGroup={renameGroupDialog}
-              cursors={session.cursors}
-              onCursorsChange={session.saveCursors}
-              onExportImage={exportImageDialog}
-              imageSource={waveImage}
-              control={waveControl}
-              instance={instance}
-              ports={instancePorts}
-            />
-          </div>
-          {activeTab && (
-            <div className="pane">
-              <EditorPane
-                path={activeTab.path}
-                value={activeTab.content}
-                diagnostics={sim.diagnostics}
-                reveal={editor.reveal}
-                onChange={(v) => editor.edit(activeTab.path, v)}
-              />
+            <div className="content">
+              <div className="pane" style={{ display: editor.active === WAVE_TAB ? 'flex' : 'none' }}>
+                <Waveform
+                  data={sim.vcd}
+                  waves={session.waves}
+                  onWavesChange={session.setWaves}
+                  title={sim.vcdTitle}
+                  forced={new Set(session.forces.map((f) => `/${project.top}/${f.signal}`))}
+                  onForce={forceDialog}
+                  onNoForce={(key) => void runCommand(`noforce ${key.split('/').pop()}`)}
+                  onInsertDivider={insertDividerDialog}
+                  onRenameDivider={renameDividerDialog}
+                  onGroup={groupDialog}
+                  onRenameGroup={renameGroupDialog}
+                  cursors={session.cursors}
+                  onCursorsChange={session.saveCursors}
+                  onExportImage={exportImageDialog}
+                  imageSource={waveImage}
+                  control={waveControl}
+                  waveView={waveView}
+                  objectsShown={layout.panels.objects.visible}
+                  onToggleObjects={() => togglePanelShown('objects')}
+                />
+              </div>
+              {activeTab && (
+                <div className="pane">
+                  <EditorPane
+                    path={activeTab.path}
+                    value={activeTab.content}
+                    diagnostics={sim.diagnostics}
+                    reveal={editor.reveal}
+                    onChange={(v) => editor.edit(activeTab.path, v)}
+                  />
+                </div>
+              )}
             </div>
-          )}
+          </main>
+          {bottom && <div className="resizer y" onMouseDown={drag('bottom')} />}
+          {bottom}
         </div>
-      </main>
-
-      <div className="resizer y" onMouseDown={drag('y')} />
-      <section className="bottom">
-        <Transcript lines={lines} prompt={sim.vcd ? 'VSIM>' : 'ModelSim>'} onCommand={(raw) => void runCommand(raw)} onJump={(f, l, c) => editor.openFile(f, l, c)} />
-      </section>
+        {right && <div className="resizer x" onMouseDown={drag('right')} />}
+        {right}
+        <DropZones drag={panelDrag.drag} />
+      </div>
+      {/* drawn into the element of each panel, wherever the arrangement has put it */}
+      {PANELS.filter((p) => layout.panels[p].visible).map((p) =>
+        createPortal(
+          <Panel
+            id={p}
+            title={panelViews[p].title}
+            region={layout.panels[p].region}
+            className={panelViews[p].className}
+            onMove={(region) => changeLayout((l) => movePanel(l, p, region))}
+            onHide={() => togglePanelShown(p)}
+            onDragStart={(e) => panelDrag.start(p, e)}
+            onMaximize={() => toggleMaximized(p)}
+          >
+            {panelViews[p].body}
+          </Panel>,
+          panelHosts[p],
+          p
+        )
+      )}
 
       {prompt && <PromptDialog prompt={prompt} onChange={setPrompt} onClose={() => setPrompt(null)} />}
       {startingSim && project.dir && (

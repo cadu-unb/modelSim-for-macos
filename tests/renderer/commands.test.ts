@@ -116,4 +116,15 @@ describe('parseCommand', () => {
     expect(parseCommand('std 2019')).toEqual({ error: 'Usage: std <08|93c>' })
     expect(parseCommand('frobnicate')).toEqual({ error: 'Unknown command "frobnicate". Type "help".' })
   })
+  it('parses theme with one of the three choices', () => {
+    expect(parseCommand('theme dark')).toEqual({ kind: 'theme', theme: 'dark' })
+    expect(parseCommand('theme light')).toEqual({ kind: 'theme', theme: 'light' })
+    expect(parseCommand('theme system')).toEqual({ kind: 'theme', theme: 'system' })
+    expect(parseCommand('THEME Light')).toEqual({ kind: 'theme', theme: 'light' })
+    const usage = { error: 'Usage: theme <dark|light|system>' }
+    expect(parseCommand('theme pink')).toEqual(usage)
+    expect(parseCommand('theme')).toEqual(usage)
+    expect(parseCommand('theme dark light')).toEqual(usage)
+  })
+
 })

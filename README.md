@@ -123,6 +123,7 @@ A pasta [examples/counter](examples/counter) tem um contador com testbench para 
 | `force` | lista os forces ativos |
 | `noforce <sinal>` / `noforce *` | remove forces |
 | `std 08` / `std 93c` | padrão VHDL |
+| `theme dark` / `theme light` / `theme system` | escolhe o tema de cores da interface: escuro (o padrão), claro ou o do sistema operacional; outro valor é erro. No menu: **View → Theme: Dark / Light / System** |
 | `clear`, `help` | limpa o Transcript / mostra a ajuda |
 
 Exemplo de `force`, simulando um contador sem testbench:

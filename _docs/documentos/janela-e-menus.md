@@ -52,6 +52,7 @@ O atalho de cada item aparece ao lado dele no menu, e também na dica dos botõe
 | Simulate | Run -All | `Shift+F9` |
 | Simulate | Break | `Ctrl+.` |
 | Simulate | Restart | `Ctrl+R` |
+| View | Maximize Active Panel | `Ctrl+Shift+M` |
 | View | Toggle Full Screen | `F11` |
 | View | Zoom In / Zoom Out / Actual Size | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` |
 
@@ -76,6 +77,7 @@ Nesse modo os botões de janela e a barra de menus do app não aparecem. Os atal
 ## Ver também
 
 - [Projeto, compilação e simulação](projeto-e-simulacao.md): as três formas de compilar e o diálogo Start Simulation.
+- [Painéis e temas](paineis-e-temas.md): mover, esconder e maximizar painéis; tema claro e escuro.
 - [README da raiz](../../README.md): instalação, primeiro projeto e comandos do Transcript.
 
 [⬆️ Voltar ao README](../README.md)

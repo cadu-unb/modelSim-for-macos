@@ -36,7 +36,7 @@ export default {
       okDisabled: document.querySelector('.start-sim button[type=submit]').disabled
     })
 
-    await ${waitFor('.left .project .file')}
+    await ${waitFor('.panel-project .project .file')}
     await ${waitFor('.menubar .menu-title')}
     const title = [...document.querySelectorAll('.menubar .menu-title')].find((t) => t.textContent === 'Simulate')
     title.click()

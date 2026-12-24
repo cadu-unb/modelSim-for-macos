@@ -9,7 +9,7 @@ interface Props {
 }
 
 const LABELS: Record<ImageBackground, string> = {
-  dark: 'Dark (as on screen)',
+  dark: 'Dark (black background)',
   light: 'Light (white background, for printing)'
 }
 

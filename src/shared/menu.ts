@@ -70,6 +70,19 @@ export const MENU: MenuSpec[] = [
   {
     label: 'View',
     items: [
+      // the three panels of the window: the item shows or hides the panel, and is marked while it is shown
+      { label: 'Project', action: 'toggle-project' },
+      { label: 'Objects', action: 'toggle-objects' },
+      { label: 'Transcript', action: 'toggle-transcript' },
+      { label: 'Reset Layout', action: 'reset-layout' },
+      // acts on the panel that has the keyboard focus, or on the center (editor and wave)
+      { label: 'Maximize Active Panel', action: 'maximize-panel', accelerator: 'CmdOrCtrl+Shift+M' },
+      { separator: true },
+      // the color theme: the item of the one chosen is marked
+      { label: 'Theme: Dark', action: 'theme-dark' },
+      { label: 'Theme: Light', action: 'theme-light' },
+      { label: 'Theme: System', action: 'theme-system' },
+      { separator: true },
       { label: 'Toggle Full Screen', command: 'toggle-fullscreen', accelerator: 'F11' },
       { label: 'Zoom In', command: 'zoom-in', accelerator: 'CmdOrCtrl+=' },
       { label: 'Zoom Out', command: 'zoom-out', accelerator: 'CmdOrCtrl+-' },

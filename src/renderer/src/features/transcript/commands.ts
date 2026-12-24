@@ -5,6 +5,7 @@
 import type { Std } from '@shared/project'
 import type { Radix } from '@shared/waveform/radix'
 import { DEFAULT_TIME_UNIT, isTimeUnit, parseTime, TIME_UNITS, type TimeUnit } from '@shared/waveform/time'
+import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from '../../ui/theme'
 import { isWaveColor, WAVE_COLOR_NAMES } from '../waveform/theme'
 import { RADIX_NAMES, splitWords } from '../waveform/waveFormat'
 import { ROW_H, type SignalStyle } from '../waveform/waveItems'
@@ -48,6 +49,8 @@ export type Command =
   /** the interval to show, in femtoseconds; `toFs` is after `fromFs` */
   | { kind: 'wave-zoom'; mode: 'range'; fromFs: number; toFs: number }
   | { kind: 'echo'; text: string }
+  /** the color theme of the interface; `system` follows the operating system */
+  | { kind: 'theme'; theme: ThemeChoice }
 
 export type ParseResult = Command | { error: string }
 
@@ -192,6 +195,7 @@ function vsimCommand(args: string[]): ParseResult {
 const VCOM_USAGE = 'Usage: vcom | vcom -all | vcom <file.vhd>'
 const WRITE_USAGE = 'Usage: write format wave <file.do>'
 const DO_USAGE = 'Usage: do <file.do>'
+const THEME_USAGE = `Usage: theme <${THEME_CHOICES.join('|')}>`
 
 /**
  * Parse one Transcript command line. `defaultUnit` is the unit of the time of `run` when it is
@@ -252,6 +256,10 @@ export function parseCommand(raw: string, defaultUnit: TimeUnit = DEFAULT_TIME_U
       return waveZoomCommand(args)
     case 'echo':
       return { kind: 'echo', text: fileArgument(raw, /^\s*echo\s?/i) }
+    case 'theme': {
+      const theme = (args[0] ?? '').toLowerCase()
+      return args.length === 1 && isThemeChoice(theme) ? { kind: 'theme', theme } : { error: THEME_USAGE }
+    }
     case 'std':
       return args[0] === '08' || args[0] === '93c' ? { kind: 'std', std: args[0] } : { error: 'Usage: std <08|93c>' }
     default:

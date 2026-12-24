@@ -30,7 +30,15 @@ const ACTIONS: Record<MenuAction, true> = {
   'new-file': true,
   'save-wave-format': true,
   'load-wave-format': true,
-  'export-wave-image': true
+  'export-wave-image': true,
+  'toggle-project': true,
+  'toggle-objects': true,
+  'toggle-transcript': true,
+  'reset-layout': true,
+  'maximize-panel': true,
+  'theme-dark': true,
+  'theme-light': true,
+  'theme-system': true
 }
 
 describe('formatAccelerator', () => {

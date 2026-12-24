@@ -12,7 +12,7 @@ const OBJS = `[...document.querySelectorAll('.objects .obj')]`
 const NAMES = `${OBJS}.map((o) => o.querySelector('.obj-name').textContent)`
 const KINDS = `${OBJS}.map((o) => o.querySelector('.obj-name').textContent + ':' + o.querySelector('.obj-kind').textContent)`
 const WAVES = `[...document.querySelectorAll('.wave-names .wave-name')].map((w) => w.title.split(' ')[0])`
-const INSTANCES = `[...document.querySelectorAll('.left .sim-tree .tree-item')]`
+const INSTANCES = `[...document.querySelectorAll('.panel-project .sim-tree .tree-item')]`
 
 export default {
   name: 'objects-panel',
@@ -29,7 +29,7 @@ export default {
     await ${waitFor('.objects .obj')}
     const head = [...document.querySelectorAll('.objects-head span')].map((h) => h.textContent)
     const draggable = ${OBJS}.every((o) => o.draggable)
-    const button = document.querySelector('.objects-title button').textContent
+    const button = document.querySelector('.objects-bar button').textContent
     const topKinds = ${KINDS}
 
     // value: at the end of the simulation without a cursor, then at the active cursor
@@ -99,7 +99,7 @@ export default {
     // Add to Wave sends the selection; double-click sends one signal
     press(obj('en'))
     await frame()
-    document.querySelector('.objects-title button').click()
+    document.querySelector('.objects-bar button').click()
     await ${waitUntil(`${WAVES}.length === wavesDropped.length + 1`)}
     const afterButton = ${WAVES}
     mouse(obj('clk'), 'dblclick')

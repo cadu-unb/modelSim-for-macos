@@ -6,13 +6,14 @@
  * to the main process (see `savePngDialog` in shared/contract.ts).
  */
 import type { Cursor } from './cursors'
-import { COLORS, drawWaves, RULER_H, type WavePalette } from './draw'
+import { WAVE_PALETTES, type ThemeName, type WavePalette } from '../../ui/theme'
+import { drawWaves, RULER_H } from './draw'
 import { MONO_FONT } from './theme'
 import type { View } from './timeAxis'
 import { isBus, ROW_H, rowName, rowValueText, type Row, type RowLayout } from './waveItems'
 
-/** Background of the exported image: `dark` is the one of the screen, `light` is white with dark traces, for printing. */
-export type ImageBackground = 'dark' | 'light'
+/** Background of the exported image, whatever the theme on screen: `dark` is black, `light` is white with dark traces, for printing. */
+export type ImageBackground = ThemeName
 
 /** The backgrounds, in the order the export dialog lists them; the first is the default. */
 export const IMAGE_BACKGROUNDS: ImageBackground[] = ['dark', 'light']
@@ -74,7 +75,7 @@ export interface WaveImageSpec {
   pixelRatio: number
 }
 
-/** Colors of the name and value columns. The dark ones repeat app/styles.css (`.wave-*` rules); keep the two in step. */
+/** Colors of the name and value columns. They repeat the `--wave-*` variables of each theme in app/styles.css; keep the two in step. */
 interface ListColors {
   bg: string
   head: string
@@ -148,42 +149,9 @@ const LIGHT_LIST: ListColors = {
   split: ['#ffffff', '#cfcfcf', '#ffffff']
 }
 
-// every trace color darkened until it reads on white; `white` has no light counterpart and becomes near black
-const LIGHT_SIGNALS: WavePalette['signals'] = {
-  green: '#0a7a22',
-  yellow: '#8a7400',
-  cyan: '#007a80',
-  magenta: '#a81fa8',
-  orange: '#b85c00',
-  blue: '#1f5fd0',
-  red: '#c62828',
-  white: '#222222'
-}
-
-const LIGHT_WAVES: WavePalette = {
-  bg: '#ffffff',
-  grid: '#e4e4e4',
-  wave: LIGHT_SIGNALS.green,
-  waveSel: LIGHT_SIGNALS.green,
-  divider: '#eef1ee',
-  group: '#e9eef8',
-  x: '#d40000',
-  z: '#a06a00',
-  u: '#c44a00',
-  text: '#111111',
-  ruler: '#f4f4f4',
-  rulerText: '#444444',
-  tick: '#999999',
-  beyond: '#f0f0f0',
-  cursorActive: '#a36a00',
-  cursor: '#006f9e',
-  cursorText: '#ffffff',
-  signals: LIGHT_SIGNALS
-}
-
 const THEMES: Record<ImageBackground, { list: ListColors; waves: WavePalette }> = {
-  dark: { list: DARK_LIST, waves: COLORS },
-  light: { list: LIGHT_LIST, waves: LIGHT_WAVES }
+  dark: { list: DARK_LIST, waves: WAVE_PALETTES.dark },
+  light: { list: LIGHT_LIST, waves: WAVE_PALETTES.light }
 }
 
 /** Width in CSS pixels of the bar between the list and the waves (`.wave-split`). */

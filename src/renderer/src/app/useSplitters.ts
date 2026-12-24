@@ -1,17 +1,21 @@
-/** Sizes of the project panel (left) and the Transcript (bottom), changed by dragging. */
-import { useState } from 'react'
+/** Dragging of the dividers between a region and the center: it changes the size of the region in the arrangement. */
+import { resizeRegion, type Layout, type Region } from '../ui/layout'
 
-export function useSplitters() {
-  const [leftW, setLeftW] = useState(260)
-  const [bottomH, setBottomH] = useState(210)
-
-  const drag = (axis: 'x' | 'y') => (e: React.MouseEvent) => {
+/**
+ * Give `drag(region)`, the mouse-down handler of the divider of that region. `change` replaces
+ * the arrangement (see `useLayout`).
+ */
+export function useSplitters(layout: Layout, change: (fn: (layout: Layout) => Layout) => void) {
+  const drag = (region: Region) => (e: React.MouseEvent) => {
     e.preventDefault()
-    const start = axis === 'x' ? e.clientX : e.clientY
-    const init = axis === 'x' ? leftW : bottomH
+    const horizontal = region !== 'bottom'
+    const start = horizontal ? e.clientX : e.clientY
+    const init = layout.sizes[region]
+    // `left` grows with the mouse; `right` and `bottom` grow against it
+    const sign = region === 'left' ? 1 : -1
     const move = (ev: MouseEvent) => {
-      if (axis === 'x') setLeftW(Math.min(500, Math.max(160, init + ev.clientX - start)))
-      else setBottomH(Math.min(window.innerHeight - 200, Math.max(80, init - (ev.clientY - start))))
+      const size = init + sign * ((horizontal ? ev.clientX : ev.clientY) - start)
+      change((l) => resizeRegion(l, region, size, horizontal ? window.innerWidth : window.innerHeight))
     }
     const up = () => {
       window.removeEventListener('mousemove', move)
@@ -21,5 +25,5 @@ export function useSplitters() {
     window.addEventListener('mouseup', up)
   }
 
-  return { leftW, bottomH, drag }
+  return { drag }
 }

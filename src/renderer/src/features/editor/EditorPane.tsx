@@ -3,6 +3,8 @@ import * as monaco from 'monaco-editor'
 import { useEffect, useRef } from 'react'
 import type { Diagnostic } from '@shared/project'
 import { MONO_FONT } from '../../ui/theme'
+import { useTheme } from '../../ui/useTheme'
+import { EDITOR_THEMES } from './monaco/vhdlLanguage'
 
 interface Props {
   path: string
@@ -14,6 +16,7 @@ interface Props {
 
 export default function EditorPane({ path, value, diagnostics, reveal, onChange }: Props) {
   const ed = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const theme = useTheme()
 
   const applyMarkers = () => {
     const model = ed.current?.getModel()
@@ -59,7 +62,7 @@ export default function EditorPane({ path, value, diagnostics, reveal, onChange 
       path={path}
       defaultLanguage="vhdl"
       language="vhdl"
-      theme="vhdlsim-dark"
+      theme={EDITOR_THEMES[theme]}
       value={value}
       onChange={(v) => onChange(v ?? '')}
       onMount={onMount}

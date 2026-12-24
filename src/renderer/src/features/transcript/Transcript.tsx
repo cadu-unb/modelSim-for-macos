@@ -44,7 +44,6 @@ export default function Transcript({ lines, prompt, onCommand, onJump }: Props) 
 
   return (
     <div className="transcript">
-      <div className="panel-title">Transcript</div>
       <div
         className="transcript-body"
         ref={ref}

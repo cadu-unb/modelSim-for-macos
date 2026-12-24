@@ -30,6 +30,14 @@ export type MenuAction =
   | 'save-wave-format'
   | 'load-wave-format'
   | 'export-wave-image'
+  | 'toggle-project'
+  | 'toggle-objects'
+  | 'toggle-transcript'
+  | 'reset-layout'
+  | 'maximize-panel'
+  | 'theme-dark'
+  | 'theme-light'
+  | 'theme-system'
 
 /** Items of the right-click menu of a project file. */
 export type FileAction = 'open' | 'compile' | 'rename' | 'duplicate' | 'reveal' | 'copy-path' | 'set-top' | 'trash'
@@ -150,6 +158,11 @@ export interface Api {
   // --- window ---
   windowInfo(): Promise<WindowInfo>
   appCommand(cmd: AppCommand): Promise<void>
+  /**
+   * Tell main the background color of the theme in use, as `#rrggbb`: the window takes it now and
+   * the next one opens with it (kept in the preferences). Any other text is ignored.
+   */
+  setThemeBackground(color: string): Promise<void>
   // --- events pushed by main; return an unsubscribe function ---
   onLog(cb: (kind: LogKind, text: string) => void): () => void
   onMenu(cb: (action: MenuAction) => void): () => void
@@ -191,7 +204,8 @@ const METHODS: Record<InvokeMethod, true> = {
   listLibrary: true,
   stop: true,
   windowInfo: true,
-  appCommand: true
+  appCommand: true,
+  setThemeBackground: true
 }
 export const INVOKE_METHODS = Object.keys(METHODS) as InvokeMethod[]
 

@@ -8,21 +8,21 @@ Comandos de commit prontos, para colar no terminal do Ubuntu (o commit é feito 
 
 Em ordem de execução: o que deve ser commitado primeiro está no topo.
 
-### Implementa o bloco 04 (janelas e comandos do ModelSim)
-Cinco fases aprovadas: abas laterais, painel Objects, formas de compilar, roteiros `.do` e diálogo Start Simulation. Cole:
+### Implementa o bloco 07 (arranjo e temas)
+Três fases aprovadas: painéis móveis, arrastar e maximizar, tema claro e escuro. Cole:
 
 ```bash
 git add CHANGELOG.md README.md src/main src/shared src/renderer/src tests _docs/README.md _docs/documentos _docs/_plan
 git commit -F - <<'EOF'
-feat: implementa o bloco 04 (janelas e comandos do ModelSim)
+feat: implementa o bloco 07 (arranjo e temas)
 
-- painel lateral com as abas Project, Library e sim
-- painel Objects com valor e tipo de cada sinal, e arrasto para a onda
-- compilar o selecionado, só o que mudou (Ctrl+B) ou tudo (Ctrl+Shift+B)
-- roteiros .do e os comandos examine, quit -sim, wave zoom e echo
-- diálogo Start Simulation: unidade, arquitetura e unidade de tempo padrão
-- vsim aceita -t <unidade> e work.<entidade>(<arquitetura>)
-- cinco roteiros de interface novos; manual ganha o documento de projeto e simulação
+- painéis Project, Objects e Transcript mudam de região, somem e voltam
+- arrastar o cabeçalho do painel para encaixar à esquerda, à direita ou embaixo
+- maximizar painel com duplo clique ou Ctrl+Shift+M; Esc restaura
+- arranjo guardado entre sessões; View > Reset Layout volta ao padrão
+- tema escuro, claro ou o do sistema, pelo menu View ou pelo comando theme
+- cores da interface, da onda e do editor reunidas em dois blocos de tema
+- seis roteiros de interface novos; manual ganha o documento de painéis e temas
 EOF
 git push origin main
 ```
@@ -31,13 +31,13 @@ git push origin main
 
 Em ordem de execução. Cada bloco vira uma entrada em "Pendentes" quando for concluído. Detalhes em [_docs/_plan/Implementacao/indice.md](_docs/_plan/Implementacao/indice.md).
 
-- **Bloco 07 · Arranjo e temas**: painéis que mudam de lugar, somem e voltam; arrastar para encaixar; tema claro e tema escuro.
 - **Bloco 05 · Exportar para o vibesim**: arquivo `.vsim` em dois modos, fiel ao código ou sintetizado pelo GHDL.
 
 ## Commitados
 
 Mais recente no topo: data, hash e assunto do commit.
 
+- 2026-12-24 · `174d6fe` · feat: implementa o bloco 04 (janelas e comandos do ModelSim)
 - 2026-12-24 · `35230b2` · feat: implementa o bloco 03 (janela de ondas)
 - 2026-12-17 · `108647e` · feat: implementa o bloco 06 (arremates e testes de interface)
 - 2026-12-17 · `3443bdf` · plan: revisa o plano depois dos blocos 01 e 02 (2º commit: retornos e verificação parciais do bloco 06)

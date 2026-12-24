@@ -2,6 +2,7 @@
 import { BrowserWindow, screen, shell } from 'electron'
 import { join } from 'node:path'
 import { EVENTS, PERF_ENV, type AppCommand, type LogKind, type MenuAction, type WindowInfo } from '@shared/contract'
+import { themeBackground } from './settings'
 import { initialWindowSize } from './windowSize'
 
 const DESIRED_SIZE = { width: 1500, height: 940 }
@@ -31,7 +32,8 @@ export function createWindow(): BrowserWindow {
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     title: 'VHDL Sim',
-    backgroundColor: '#1e1f22',
+    // what shows until the page paints: the theme used last, so that opening does not flash another one
+    backgroundColor: themeBackground(),
     // 'hiddenInset' only exists on macOS; elsewhere the frame is removed altogether
     ...(isMac && !nativeFrame ? { titleBarStyle: 'hiddenInset' as const } : {}),
     ...(customFrame ? { frame: false } : {}),

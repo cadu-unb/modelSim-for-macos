@@ -38,9 +38,9 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [06](Bloco_05/Fase_06.md) | Dois modos de exportação, com a diferença clara para o usuário | pendente | 05·04, 05·05 |
 | 06 Arremates | [01](Bloco_06/Fase_01.md) | Pendências dos blocos 01 e 02 | aprovada com ressalvas | nada |
 | | [02](Bloco_06/Fase_02.md) | Testes de interface em tela virtual (`npm run test:ui`) | aprovada com ressalvas | nada |
-| 07 Arranjo e temas | [01](Bloco_07/Fase_01.md) | Painéis que mudam de lugar, somem e voltam | pendente | 06·02 |
-| | [02](Bloco_07/Fase_02.md) | Arrastar painéis para encaixar e maximizar com duplo clique | pendente | 07·01 |
-| | [03](Bloco_07/Fase_03.md) | Tema claro e tema escuro | pendente | 06·02 |
+| 07 Arranjo e temas | [01](Bloco_07/Fase_01.md) | Painéis que mudam de lugar, somem e voltam | aprovada com ressalvas | 06·02 |
+| | [02](Bloco_07/Fase_02.md) | Arrastar painéis para encaixar e maximizar com duplo clique | aprovada com ressalvas | 07·01 |
+| | [03](Bloco_07/Fase_03.md) | Tema claro e tema escuro | aprovada com ressalvas | 06·02 |
 
 **Ordem de execução** (decisão D2 de 2026-12-17): **06 → 03 → 07 → 04 → 05**. As fases de interface dos blocos 03, 04, 05 e 07 dependem do Bloco 06 · Fase 02 (roteiros de interface), por isso o Bloco 06 vem primeiro.
 

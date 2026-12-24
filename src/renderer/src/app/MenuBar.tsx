@@ -12,12 +12,14 @@ interface Props {
   /** decides how accelerators are written next to each item */
   platform: WindowInfo['platform']
   isDisabled: (item: MenuEntry) => boolean
+  /** true for an item drawn with a mark (a panel that is shown) */
+  isChecked: (item: MenuEntry) => boolean
   /** called with an enabled item when it is clicked or chosen with Enter */
   onItem: (item: MenuEntry) => void
 }
 
 /** Render one title per menu of `MENU`; the open menu's items appear in a list below its title. */
-export default function MenuBar({ platform, isDisabled, onItem }: Props) {
+export default function MenuBar({ platform, isDisabled, isChecked, onItem }: Props) {
   /** index in MENU of the open menu, or null when all are closed */
   const [open, setOpen] = useState<number | null>(null)
   /** index of the highlighted item in the open menu, or -1 */
@@ -111,7 +113,8 @@ export default function MenuBar({ platform, isDisabled, onItem }: Props) {
                 key={j}
                 role="menuitem"
                 aria-disabled={isDisabled(item)}
-                className={'menu-item' + (isDisabled(item) ? ' disabled' : '') + (j === active ? ' active' : '')}
+                aria-checked={isChecked(item) || undefined}
+                className={'menu-item' + (isDisabled(item) ? ' disabled' : '') + (isChecked(item) ? ' checked' : '') + (j === active ? ' active' : '')}
                 onMouseEnter={() => setActive(selectable(item) ? j : -1)}
                 onClick={() => run(item)}
               >

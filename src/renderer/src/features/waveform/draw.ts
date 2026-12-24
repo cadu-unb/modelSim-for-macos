@@ -1,65 +1,19 @@
 /**
  * Painting of the wave window on two canvases (ruler and signals). Stateless: everything it
- * needs comes in `WaveScene`, so it can be changed without touching the React component.
+ * needs comes in `WaveScene`, colors included (the palettes are in ui/theme.ts), so it can be
+ * changed without touching the React component.
  */
 import { formatValue } from '@shared/waveform/radix'
 import { visibleSpans } from '@shared/waveform/spans'
 import { formatTime } from '@shared/waveform/time'
 import type { Cursor } from './cursors'
-import { DEFAULT_WAVE_COLOR, MONO_FONT, WAVE_COLORS, waveColor, type WaveColor } from './theme'
+import type { WavePalette } from '../../ui/theme'
+import { MONO_FONT, waveColor } from './theme'
 import { rulerStep, type View } from './timeAxis'
 import { rowAt, type Row, type RowLayout } from './waveItems'
 
 export const RULER_H = 28
 
-/** Colors of one painting of the waves. `COLORS` is the one of the screen; the image export has a light one too. */
-export interface WavePalette {
-  bg: string
-  grid: string
-  /** trace of a signal without a color of its own; always `signals[DEFAULT_WAVE_COLOR]` */
-  wave: string
-  /** the same trace when its row is selected */
-  waveSel: string
-  divider: string
-  group: string
-  x: string
-  z: string
-  u: string
-  text: string
-  ruler: string
-  rulerText: string
-  /** tick marks of the ruler */
-  tick: string
-  /** area after the last simulated time */
-  beyond: string
-  cursorActive: string
-  cursor: string
-  /** text of the cursor label, over the color of its cursor */
-  cursorText: string
-  /** trace color of each name a signal can have chosen */
-  signals: Record<WaveColor, string>
-}
-
-export const COLORS: WavePalette = {
-  bg: '#000000',
-  grid: '#1c2a1c',
-  wave: WAVE_COLORS[DEFAULT_WAVE_COLOR],
-  waveSel: '#9dffad',
-  divider: '#1b211b',
-  group: '#161c26',
-  x: '#ff4040',
-  z: '#ffd24a',
-  u: '#ff7a3d',
-  text: '#e8ffe8',
-  ruler: '#141414',
-  rulerText: '#bdbdbd',
-  tick: '#555',
-  beyond: '#0b0b0b',
-  cursorActive: '#ffe14d',
-  cursor: '#4dd8ff',
-  cursorText: '#000',
-  signals: WAVE_COLORS
-}
 /** dash pattern of the line of a locked cursor */
 const LOCKED_DASH = [4, 3]
 
@@ -82,8 +36,8 @@ export interface WaveScene {
   /** last displayed time (VCD units) */
   end: number
   timescaleFs: number
-  /** colors to paint with; absent = the ones of the screen (`COLORS`) */
-  palette?: WavePalette
+  /** colors to paint with: the palette of the theme on screen, or the one chosen for an image */
+  palette: WavePalette
   /** device pixels per CSS pixel of the canvases; absent = the one of the screen */
   pixelRatio?: number
 }
@@ -112,7 +66,7 @@ function fitCanvas(c: HTMLCanvasElement, w: number, h: number, dpr: number) {
 /** Paint the ruler and the visible rows (waves, divider and group bands, selection, cursors) of `scene`. */
 export function drawWaves(scene: WaveScene) {
   const { wave: cv, ruler: rc, view, rows, layout, scrollTop, selected, cursors, activeCursor, end: endTime, timescaleFs: ts } = scene
-  const C = scene.palette ?? COLORS
+  const C = scene.palette
   const dpr = scene.pixelRatio ?? (window.devicePixelRatio || 1)
   const W = scene.width
   const H = Math.max(0, scene.height)
@@ -174,7 +128,7 @@ export function drawWaves(scene: WaveScene) {
     }
     const sel = selected.has(i)
     if (sel) {
-      g.fillStyle = 'rgba(70,110,180,0.18)'
+      g.fillStyle = C.selection
       g.fillRect(0, yTop, W, rowH)
     }
     if (!row.sig) continue

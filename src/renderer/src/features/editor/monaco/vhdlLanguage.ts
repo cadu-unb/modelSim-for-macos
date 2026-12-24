@@ -1,4 +1,8 @@
 import type * as Monaco from 'monaco-editor'
+import type { ThemeName } from '../../../ui/theme'
+
+/** Name of the editor theme (defined by `registerVhdl`) that goes with each theme of the interface. */
+export const EDITOR_THEMES: Record<ThemeName, string> = { dark: 'vhdlsim-dark', light: 'vhdlsim-light' }
 
 const KEYWORDS = `abs access after alias all and architecture array assert assume attribute begin block body buffer bus
 case component configuration constant context cover default disconnect downto else elsif end entity exit file for force
@@ -67,7 +71,7 @@ export function registerVhdl(monaco: typeof Monaco) {
       ]
     }
   })
-  monaco.editor.defineTheme('vhdlsim-dark', {
+  monaco.editor.defineTheme(EDITOR_THEMES.dark, {
     base: 'vs-dark',
     inherit: true,
     rules: [
@@ -84,6 +88,25 @@ export function registerVhdl(monaco: typeof Monaco) {
       { token: 'operator', foreground: 'D4D4D4' }
     ],
     colors: { 'editor.background': '#1b1c1f' }
+  })
+  // the same token categories as the dark theme, in colors that read on white
+  monaco.editor.defineTheme(EDITOR_THEMES.light, {
+    base: 'vs',
+    inherit: true,
+    rules: [
+      { token: 'keyword', foreground: '0000FF', fontStyle: 'bold' },
+      { token: 'type', foreground: '267F99' },
+      { token: 'predefined', foreground: '795E26' },
+      { token: 'comment', foreground: '008000', fontStyle: 'italic' },
+      { token: 'string', foreground: 'A31515' },
+      { token: 'string.bit', foreground: '811F3F' },
+      { token: 'number', foreground: '098658' },
+      { token: 'number.hex', foreground: '811F3F' },
+      { token: 'number.unit', foreground: 'AF00DB' },
+      { token: 'attribute', foreground: '001080' },
+      { token: 'operator', foreground: '000000' }
+    ],
+    colors: { 'editor.background': '#ffffff' }
   })
 
   const snippets = [

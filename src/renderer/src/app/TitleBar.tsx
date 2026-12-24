@@ -15,12 +15,14 @@ interface Props {
   /** absolute path of the open project, or null */
   projectDir: string | null
   isMenuItemDisabled: (item: MenuEntry) => boolean
+  /** true for a menu item drawn with a mark */
+  isMenuItemChecked: (item: MenuEntry) => boolean
   /** runs a menu item chosen in the menu bar */
   onMenuItem: (item: MenuEntry) => void
 }
 
 /** Render the title bar; the menu bar and the window buttons appear only when `info.customFrame` is true. */
-export default function TitleBar({ info, projectDir, isMenuItemDisabled, onMenuItem }: Props) {
+export default function TitleBar({ info, projectDir, isMenuItemDisabled, isMenuItemChecked, onMenuItem }: Props) {
   const customFrame = !!info?.customFrame
   const [maximized, setMaximized] = useState(false)
 
@@ -33,7 +35,7 @@ export default function TitleBar({ info, projectDir, isMenuItemDisabled, onMenuI
   return (
     <div className="titlebar" onDoubleClick={customFrame ? toggleMaximize : undefined}>
       <span>VHDL Sim</span>
-      {info && customFrame && <MenuBar platform={info.platform} isDisabled={isMenuItemDisabled} onItem={onMenuItem} />}
+      {info && customFrame && <MenuBar platform={info.platform} isDisabled={isMenuItemDisabled} isChecked={isMenuItemChecked} onItem={onMenuItem} />}
       {folder && <span className="project">{folder}</span>}
       <span className="spacer" />
       {customFrame && (

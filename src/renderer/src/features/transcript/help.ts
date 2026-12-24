@@ -32,5 +32,6 @@ export const HELP = [
   '  force                list active forces',
   '  noforce <sig>|*      remove forces (takes effect on the next run)',
   '  std <08|93c>         VHDL standard',
+  '  theme <dark|light|system>   color theme of the interface (system: the one of the operating system)',
   '  clear                clear the transcript'
 ]

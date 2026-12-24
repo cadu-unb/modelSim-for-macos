@@ -1,7 +1,8 @@
 /**
- * Signal browser of the wave window (ModelSim's "Objects" pane): the signals of the current
- * instance with their value at the active cursor and their kind (port direction or internal
- * signal). The instance is chosen in the sim tab of the side panel, not here.
+ * Signal browser (ModelSim's "Objects" pane): the signals of the current instance with their
+ * value at the active cursor of the wave window and their kind (port direction or internal
+ * signal). It is the content of a panel of the app, which draws the title; the instance is
+ * chosen in the sim tab of the side panel, not here.
  */
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import type { PortMode } from '@shared/vhdl/scan'
@@ -34,7 +35,7 @@ interface Props {
   instance: string
   /** port name (lower case) → mode, for the entity of the current instance; empty when it is not known */
   ports: ReadonlyMap<string, PortMode>
-  /** store read to follow the active cursor */
+  /** store of the wave window, read to follow its active cursor */
   waveView: WaveView
   onAdd: (signals: VcdSignal[]) => void
 }
@@ -86,13 +87,12 @@ export default function ObjectsPanel({ data, instance, ports, waveView, onAdd }:
 
   return (
     <div className="objects">
-      <div className="objects-title">
-        Objects
+      <div className="objects-bar">
+        <input className="objects-filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <button className="mini" onClick={() => onAdd(picked.length ? picked : sigs)} title={picked.length ? 'Add the selected signals to the wave' : 'add wave *'}>
           Add to Wave
         </button>
       </div>
-      <input className="objects-filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
       <div className="objects-head">
         <span className="sortable" onClick={() => sortBy('name')} title="Sort by name">Name{arrow('name')}</span>
         <span>Value</span>
