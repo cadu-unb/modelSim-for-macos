@@ -77,12 +77,33 @@ O app procura o `ghdl` no `PATH`, em `/usr/bin`, `/usr/local/bin` e `~/.local/gh
 
 1. **File → New Project…** (Ctrl+Shift+N): escolha uma pasta. O app cria um design e um testbench de exemplo. Se você já tem arquivos `.vhd`, use **Open Project Folder** (Ctrl+O).
 2. Edite os arquivos. **Ctrl+S** salva.
-3. **Compile All** (Ctrl+B). Os erros aparecem no **Transcript**; clique na linha do erro para ir ao código.
+3. **Compile** (Ctrl+B). Os erros aparecem no **Transcript**; clique na linha do erro para ir ao código.
 4. No seletor **Top**, escolha o testbench. O app sugere a entidade de topo, marcada com "(top)".
 5. Digite o tempo (ex.: `1 us`) e clique em **Run** (F9), ou **Run -All** (Shift+F9) se o testbench termina sozinho.
 6. Nas ondas: clique posiciona o cursor ativo, Shift+clique um segundo cursor, e a diferença entre eles aparece na faixa de cursores, abaixo da onda.
 
 A pasta [examples/counter](examples/counter) tem um contador com testbench para testar.
+
+## Projeto de demonstração
+
+Para ver o app funcionando sem escrever nada, abra o somador de 4 bits de [examples/adder4](examples/adder4):
+
+```bash
+npm run demo
+```
+
+O app abre já com o projeto carregado. Aperte **Shift+F9** (Run -All) e, no painel **Objects**, clique em **Add to Wave**: as ondas mostram `a + b + cin` em `s` e `cout`, para as 512 combinações de entrada.
+
+| Arquivo | Papel |
+|---|---|
+| `full_adder.vhd` | somador completo de 1 bit, o bloco base |
+| `adder4.vhd` | somador de 4 bits: quatro `full_adder` em cascata, o carry de um entra no seguinte |
+| `adder4_tb.vhd` | testbench: componente separado, só com saídas, que gera os estímulos `a`, `b` e `cin` |
+| `top.vhd` | o Top: só chama e conecta o testbench (`tb`) e o DUT, o dispositivo em teste (`dut`) |
+
+Para ver o mesmo circuito no vibesim: **File → Export to vibesim (.vsim)…**, entidade `adder4`.
+
+O `npm run demo` abre a própria pasta `examples/adder4`: o que você editar e salvar ali muda os arquivos do exemplo.
 
 ## Recursos
 
@@ -94,6 +115,7 @@ A pasta [examples/counter](examples/counter) tem um contador com testbench para 
 - **Ondas:** entradas, saídas e sinais internos (painel **Objects**); zoom com Ctrl+scroll, `I`/`O` e `F` (ajustar); setas ←/→ pulam para a próxima borda; base binária, hexadecimal, unsigned ou signed por sinal; vetores expansíveis bit a bit.
 - **Sessão salva:** sinais da onda, bases e forces ficam guardados por projeto e por Top.
 - **Arquivos `.vcd`:** abre ondas geradas por outra ferramenta (Ctrl+Shift+O).
+- **Exportar para o vibesim:** **File → Export to vibesim (.vsim)…** (ou o comando `export vsim`) grava uma entidade do projeto como circuito `.vsim`, que o vibesim abre. O diálogo pede a entidade e o modo de exportação, e diz sob cada modo como fica o resultado e o que ele aceita. São dois modos: **Faithful** (fiel, `-faithful`) lê o seu VHDL como está e espelha o código, com os mesmos nomes de sinal e um bloco por entidade; **Synthesized** (sintetizado, `-synth`) pede ao GHDL para sintetizar o projeto e aceita qualquer VHDL sintetizável (`case`, `generate`, processos), mantendo portas e entidades, mas com nomes gerados nos sinais internos (`n7`, `n8`…). O arquivo gravado começa com um comentário dizendo o modo e a entidade.
 
 ### Comandos do Transcript
 
@@ -122,6 +144,7 @@ A pasta [examples/counter](examples/counter) tem um contador com testbench para 
 | `force <sinal> <valor> ...` | força uma entrada do Top |
 | `force` | lista os forces ativos |
 | `noforce <sinal>` / `noforce *` | remove forces |
+| `export vsim`, `export vsim -faithful \| -synth counter out/counter.vsim` | exporta uma entidade para um arquivo `.vsim` do vibesim. `-faithful` espelha o código como está escrito; `-synth` exporta o que o GHDL sintetiza (compila antes, se algo mudou). Sem `-<modo>`, usa o último modo usado; sem entidade, a que o testbench do Top instancia (ou o próprio Top, se ele tiver portas); sem arquivo, abre o diálogo de salvar; com arquivo (caminho relativo parte da pasta do projeto), grava direto. O que o modo não aceita aparece no Transcript como `arquivo:linha:1: …`, e nada é gravado. No menu: **File → Export to vibesim (.vsim)…** |
 | `std 08` / `std 93c` | padrão VHDL |
 | `theme dark` / `theme light` / `theme system` | escolhe o tema de cores da interface: escuro (o padrão), claro ou o do sistema operacional; outro valor é erro. No menu: **View → Theme: Dark / Light / System** |
 | `clear`, `help` | limpa o Transcript / mostra a ajuda |
@@ -148,6 +171,7 @@ Tempos sem unidade são em **ns** e contam a partir do tempo atual. Valores: `0`
 - O `run` re-simula do zero até o novo tempo total. O resultado é o mesmo, mas fica mais lento em simulações longas.
 - `run -all` com um clock que nunca para só termina no limite de segurança (60 s ou 200 MB de ondas). Para o testbench parar sozinho, use `std.env.stop;` (VHDL-2008).
 - O GHDL é mais rígido que o ModelSim em alguns códigos.
+- A exportação para o vibesim no modo fiel (Faithful, `-faithful`) só aceita lógica concorrente, instâncias de outras entidades, registradores escritos em molde fixo, soma, subtração e comparações. VHDL comportamental (`case`, `generate`, processos combinacionais) é recusado, com arquivo e linha no Transcript e a sugestão de usar o modo sintetizado. O modo sintetizado (Synthesized, `-synth`) precisa do GHDL instalado e do projeto compilando, e não aceita latches, alta impedância, memórias nem o que o GHDL não sintetiza.
 
 Simular um projeto executa um programa gerado a partir do VHDL dele. Abra apenas projetos em que você confia.
 

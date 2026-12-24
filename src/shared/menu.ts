@@ -44,6 +44,7 @@ export const MENU: MenuSpec[] = [
       { label: 'Save Wave Format…', action: 'save-wave-format' },
       { label: 'Load Wave Format…', action: 'load-wave-format' },
       { label: 'Export Wave Image…', action: 'export-wave-image' },
+      { label: 'Export to vibesim (.vsim)…', action: 'export-vsim' },
       { separator: true },
       { label: 'Close Window', command: 'close', accelerator: 'CmdOrCtrl+W' }
     ]

@@ -30,6 +30,7 @@ export type MenuAction =
   | 'save-wave-format'
   | 'load-wave-format'
   | 'export-wave-image'
+  | 'export-vsim'
   | 'toggle-project'
   | 'toggle-objects'
   | 'toggle-transcript'
@@ -89,6 +90,12 @@ export interface SimulateResult {
   forced?: boolean
 }
 
+export interface SynthesizeResult {
+  ok: boolean
+  /** the synthesized design as VHDL text; present when `ok` */
+  vhdl?: string
+}
+
 /** One design unit of a compiled library, as GHDL lists it (`ghdl --dir`). Names in lower case. */
 export interface LibraryUnit {
   kind: 'entity' | 'architecture' | 'package' | 'package body' | 'configuration'
@@ -115,9 +122,10 @@ export interface Api {
   /**
    * Ask where to save a text file and write `content` there. `defaultName` is the suggested file
    * name, or an absolute path to also choose the folder the dialog opens in; its extension is the
-   * filter of the dialog. Gives the path written, or `null` when the dialog is cancelled.
+   * filter of the dialog, unless `extensions` (no dot, e.g. `['vsim']`) names the ones to offer.
+   * Gives the path written, or `null` when the dialog is cancelled.
    */
-  saveTextDialog(defaultName: string, content: string): Promise<string | null>
+  saveTextDialog(defaultName: string, content: string, extensions?: string[]): Promise<string | null>
   /**
    * Ask where to save a PNG image and write it there. `defaultName` is the suggested file name, or
    * an absolute path to also choose the folder the dialog opens in; `dataBase64` is the content of
@@ -152,6 +160,11 @@ export interface Api {
    * the one analysed last.
    */
   simulate(dir: string, top: string, stopFs: number | 'all', std: Std, forces?: ForceCmd[], arch?: string): Promise<SimulateResult>
+  /**
+   * Synthesize the entity `top` of the project `dir`, which must be compiled already, into plain
+   * VHDL text (`vhdl`). On failure `ok` is false and the reasons go to the Transcript.
+   */
+  synthesize(dir: string, top: string, std: Std): Promise<SynthesizeResult>
   /** List the design units compiled in the `work` library of the project `dir`; empty when nothing was compiled. */
   listLibrary(dir: string, std: Std): Promise<LibraryUnit[]>
   stop(): Promise<boolean>
@@ -201,6 +214,7 @@ const METHODS: Record<InvokeMethod, true> = {
   ghdlStatus: true,
   compile: true,
   simulate: true,
+  synthesize: true,
   listLibrary: true,
   stop: true,
   windowInfo: true,

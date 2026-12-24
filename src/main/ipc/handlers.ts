@@ -12,6 +12,7 @@ import { forceWrapper } from '../ghdl/forceWrapper'
 import { listLibrary } from '../ghdl/library'
 import { stopCurrent } from '../ghdl/process'
 import { simulate } from '../ghdl/simulate'
+import { synthesize } from '../ghdl/synth'
 import { ghdlStatus } from '../ghdl/toolchain'
 import { lastProject, setLastProject, setThemeBackground } from '../app/settings'
 import { runAppCommand } from '../app/menu'
@@ -59,8 +60,8 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
       if (action === 'copy-path') clipboard.writeText(path)
       return action
     },
-    saveTextDialog: async (defaultName, content) => {
-      const path = await dialogs.chooseTextFileToSave(win(), defaultName)
+    saveTextDialog: async (defaultName, content, extensions) => {
+      const path = await dialogs.chooseTextFileToSave(win(), defaultName, extensions)
       if (!path) return null
       await writeFile(path, content, 'utf8')
       return path
@@ -122,6 +123,7 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
       }
       return simulate(dir, top, stopFs, std, sendLog, wrapper, arch)
     },
+    synthesize: (dir, top, std) => synthesize(dir, top, std, sendLog),
     stop: () => stopCurrent(),
 
     // --- window ---

@@ -8,21 +8,21 @@ Comandos de commit prontos, para colar no terminal do Ubuntu (o commit é feito 
 
 Em ordem de execução: o que deve ser commitado primeiro está no topo.
 
-### Implementa o bloco 07 (arranjo e temas)
-Três fases aprovadas: painéis móveis, arrastar e maximizar, tema claro e escuro. Cole:
+### Implementa o bloco 05 (exportar para o vibesim) e o projeto de demonstração
+Seis fases aprovadas: formato `.vsim`, tradutor fiel, síntese pelo GHDL e os dois modos na interface. Mais o somador de 4 bits de demonstração. Cole:
 
 ```bash
-git add CHANGELOG.md README.md src/main src/shared src/renderer/src tests _docs/README.md _docs/documentos _docs/_plan
+git add CHANGELOG.md README.md package.json examples/adder4 src/main src/shared src/renderer/src tests _docs/README.md _docs/documentos _docs/_plan
 git commit -F - <<'EOF'
-feat: implementa o bloco 07 (arranjo e temas)
+feat: implementa o bloco 05 (exportar para o vibesim)
 
-- painéis Project, Objects e Transcript mudam de região, somem e voltam
-- arrastar o cabeçalho do painel para encaixar à esquerda, à direita ou embaixo
-- maximizar painel com duplo clique ou Ctrl+Shift+M; Esc restaura
-- arranjo guardado entre sessões; View > Reset Layout volta ao padrão
-- tema escuro, claro ou o do sistema, pelo menu View ou pelo comando theme
-- cores da interface, da onda e do editor reunidas em dois blocos de tema
-- seis roteiros de interface novos; manual ganha o documento de painéis e temas
+- modelo de circuito e gravador do formato .vsim do vibesim
+- modo fiel: traduz VHDL estrutural, registradores, soma e comparações
+- modo sintetizado: exporta o que o GHDL sintetiza (case, generate, processos)
+- File > Export to vibesim e o comando export vsim -faithful | -synth
+- diálogo diz, sob cada modo, como fica o resultado e o que ele aceita
+- projeto de demonstração examples/adder4 e o comando npm run demo
+- roteiro de interface da exportação; manual ganha o documento de exportação
 EOF
 git push origin main
 ```
@@ -31,12 +31,13 @@ git push origin main
 
 Em ordem de execução. Cada bloco vira uma entrada em "Pendentes" quando for concluído. Detalhes em [_docs/_plan/Implementacao/indice.md](_docs/_plan/Implementacao/indice.md).
 
-- **Bloco 05 · Exportar para o vibesim**: arquivo `.vsim` em dois modos, fiel ao código ou sintetizado pelo GHDL.
+Nada planejado: os sete blocos do plano estão concluídos.
 
 ## Commitados
 
 Mais recente no topo: data, hash e assunto do commit.
 
+- 2026-12-24 · `b18d632` · feat: implementa o bloco 07 (arranjo e temas)
 - 2026-12-24 · `174d6fe` · feat: implementa o bloco 04 (janelas e comandos do ModelSim)
 - 2026-12-24 · `35230b2` · feat: implementa o bloco 03 (janela de ondas)
 - 2026-12-17 · `108647e` · feat: implementa o bloco 06 (arremates e testes de interface)

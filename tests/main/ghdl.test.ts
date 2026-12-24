@@ -7,8 +7,10 @@ import { parseDiagnostics } from '../../src/main/ghdl/diagnostics'
 import { forceWrapper } from '../../src/main/ghdl/forceWrapper'
 import type { LogFn } from '../../src/main/ghdl/process'
 import { simulate } from '../../src/main/ghdl/simulate'
+import { synthesize } from '../../src/main/ghdl/synth'
 import { findGhdl } from '../../src/main/ghdl/toolchain'
 import { PERF_ENV } from '@shared/contract'
+import { translateSynthesized } from '@shared/vsim/synthesized'
 import { FORCE_TB, parseForce, type ForceCmd } from '@shared/simulation/force'
 import { parseVcd, valueAt } from '@shared/waveform/vcd'
 
@@ -254,5 +256,36 @@ describe.skipIf(!ghdl)('architecture choice (GHDL integration)', () => {
     expect(inv.ok && pass.ok).toBe(true)
     expect(lastValue(inv.vcdPath!, `${FORCE_TB}.dut.q`)).toBe('0')
     expect(lastValue(pass.vcdPath!, `${FORCE_TB}.dut.q`)).toBe('1')
+  })
+})
+
+describe.skipIf(!ghdl)('synthesis (GHDL integration)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vhdlsim-synth-'))
+  cpSync(join(__dirname, '../../examples/counter'), dir, { recursive: true })
+  const logs: string[] = []
+  const log: LogFn = (kind, t) => logs.push(`${kind}: ${t}`)
+
+  it('refuses a project that was not compiled', async () => {
+    // not `dir`: the copied example may bring a work library along
+    expect(await synthesize(mkdtempSync(join(tmpdir(), 'vhdlsim-synth-')), 'counter', '08', log)).toEqual({ ok: false })
+    expect(logs.join('\n')).toMatch(/err: \*\* Error: work library is empty/)
+  })
+
+  it('returns the synthesized VHDL of a compiled entity', async () => {
+    expect((await compileFiles(dir, [join(dir, 'counter.vhd'), join(dir, 'counter_tb.vhd')], '08', log)).ok).toBe(true)
+    const r = await synthesize(dir, 'counter', '08', log)
+    expect(r.ok).toBe(true)
+    expect(r.vhdl).toContain('entity counter')
+    // only the VHDL: messages stay out of the text
+    expect(r.vhdl).toMatch(/^library ieee;/)
+    const { project, problems } = translateSynthesized(r.vhdl!, 'counter')
+    expect(problems).toEqual([])
+    expect(project!.main).toBe('counter')
+  })
+
+  it('fails for an entity that does not exist and sends the GHDL message to the log', async () => {
+    logs.length = 0
+    expect(await synthesize(dir, 'nope', '08', log)).toEqual({ ok: false })
+    expect(logs.join('\n')).toMatch(/err: .*cannot find entity or configuration nope/)
   })
 })

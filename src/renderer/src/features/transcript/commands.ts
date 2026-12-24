@@ -6,6 +6,7 @@ import type { Std } from '@shared/project'
 import type { Radix } from '@shared/waveform/radix'
 import { DEFAULT_TIME_UNIT, isTimeUnit, parseTime, TIME_UNITS, type TimeUnit } from '@shared/waveform/time'
 import { isThemeChoice, THEME_CHOICES, type ThemeChoice } from '../../ui/theme'
+import { EXPORT_MODES, isExportModeId, type ExportModeId } from '../export/modes'
 import { isWaveColor, WAVE_COLOR_NAMES } from '../waveform/theme'
 import { RADIX_NAMES, splitWords } from '../waveform/waveFormat'
 import { ROW_H, type SignalStyle } from '../waveform/waveItems'
@@ -51,6 +52,12 @@ export type Command =
   | { kind: 'echo'; text: string }
   /** the color theme of the interface; `system` follows the operating system */
   | { kind: 'theme'; theme: ThemeChoice }
+  /**
+   * Export an entity to a vibesim file. `mode`: absent = the last mode used. `entity`: lower case;
+   * absent = the default one for the current top. `file`: where to write, as typed (may be relative
+   * to the project folder); absent = ask with the save dialog.
+   */
+  | { kind: 'export-vsim'; mode?: ExportModeId; entity?: string; file?: string }
 
 export type ParseResult = Command | { error: string }
 
@@ -192,6 +199,30 @@ function vsimCommand(args: string[]): ParseResult {
   return { kind: 'vsim', entity: m[1].toLowerCase(), ...(m[2] && { arch: m[2].toLowerCase() }), ...(timeUnit && { timeUnit }) }
 }
 
+const EXPORT_MODE_OPTIONS = EXPORT_MODES.map((m) => `-${m.id}`)
+const EXPORT_USAGE = `Usage: export vsim [${EXPORT_MODE_OPTIONS.join('|')}] [<entity>] [<file.vsim>]`
+
+/**
+ * `export vsim [-<mode>] [<entity>] [<file>]`; `args` is what follows `export`. The mode option is
+ * the id of any registered export mode and may come anywhere after `vsim`.
+ */
+function exportCommand(args: string[]): ParseResult {
+  if (args[0]?.toLowerCase() !== 'vsim') return { error: EXPORT_USAGE }
+  let mode: ExportModeId | undefined
+  const names: string[] = []
+  for (const word of args.slice(1)) {
+    if (!word.startsWith('-')) names.push(word)
+    else {
+      const id = word.slice(1).toLowerCase()
+      if (!isExportModeId(id)) return { error: `export vsim: unknown mode ${word} (use ${EXPORT_MODE_OPTIONS.join(', ')}).` }
+      mode = id
+    }
+  }
+  if (names.length > 2) return { error: EXPORT_USAGE }
+  const [entity, file] = names
+  return { kind: 'export-vsim', ...(mode && { mode }), ...(entity && { entity: entity.toLowerCase() }), ...(file && { file }) }
+}
+
 const VCOM_USAGE = 'Usage: vcom | vcom -all | vcom <file.vhd>'
 const WRITE_USAGE = 'Usage: write format wave <file.do>'
 const DO_USAGE = 'Usage: do <file.do>'
@@ -260,6 +291,8 @@ export function parseCommand(raw: string, defaultUnit: TimeUnit = DEFAULT_TIME_U
       const theme = (args[0] ?? '').toLowerCase()
       return args.length === 1 && isThemeChoice(theme) ? { kind: 'theme', theme } : { error: THEME_USAGE }
     }
+    case 'export':
+      return exportCommand(args)
     case 'std':
       return args[0] === '08' || args[0] === '93c' ? { kind: 'std', std: args[0] } : { error: 'Usage: std <08|93c>' }
     default:

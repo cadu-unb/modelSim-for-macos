@@ -31,6 +31,7 @@ const ACTIONS: Record<MenuAction, true> = {
   'save-wave-format': true,
   'load-wave-format': true,
   'export-wave-image': true,
+  'export-vsim': true,
   'toggle-project': true,
   'toggle-objects': true,
   'toggle-transcript': true,

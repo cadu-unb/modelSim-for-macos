@@ -1,0 +1,52 @@
+# Verificação · Bloco 05 · Fase 04
+
+Veredito: APROVADO COM RESSALVAS
+Contagem: OK 22 · FALHA 0 · NÃO VERIFICÁVEL 2 · NÃO PEDIDO 3
+
+Verificação isolada (sem o histórico de quem implementou). Comandos rodados dentro do Ubuntu (WSL), Node do nvm, em 2026-12-24, entre 12:58 e 13:02, depois da última alteração dos arquivos da fase (12:49). O smoke do critério 5 rodou em cópia temporária de `examples/counter` e em tela virtual (`xvfb-run`), como manda o perfil do projeto; a cópia foi apagada ao terminar.
+
+| # | Item (critério ou afirmação) | Marca | Evidência |
+|---|---|---|---|
+| 1 | Critério 1: `npm run typecheck` com saída 0 e `npm test` passa | OK | `npm run typecheck` → `typecheck exit=0`; `npm test` → `Test Files 35 passed (35)`, `Tests 317 passed (317)`, `test exit=0` |
+| 2 | Critério 2: teste da regra de escolha padrão (Top testbench que instancia `counter` → `counter`; Top com portas → o próprio Top) | OK | `tests/renderer/export.test.ts:43-50`; `npx vitest run tests/renderer/export.test.ts --reporter=verbose` → `✓ gives the entity a testbench top instantiates`, `✓ gives the top itself when it has ports`; função pura em `src/renderer/src/features/export/entities.ts:22-29` |
+| 3 | Critério 3: teste de `parseCommand` para `export vsim`, `export vsim counter`, `export vsim -faithful counter out/counter.vsim` e `export vsim -xyz` (erro) | OK | `tests/renderer/export.test.ts:91-107` → `✓ parses the command without arguments`, `✓ parses the entity, in lower case`, `✓ parses the mode, the entity and the file`, `✓ refuses a mode that is not registered` |
+| 4 | Critério 4: item `Export to vibesim (.vsim)…` com a ação `export-vsim` em `menu.ts`; `ExportDialog.tsx` desenha um botão de opção por modo, com `label` e `description` | OK | `src/shared/menu.ts:47`; `ExportDialog.tsx:76-84` (`EXPORT_MODES.map`, `input type="radio"`, `label` e `description`); roteiro `export-vsim` → `"menu":{"label":"Export to vibesim (.vsim)…","disabled":false}`, `"modes":[{"id":"faithful","checked":true,"label":"Faithful","description":"Mirrors your code: …"}]` |
+| 5 | Critério 5: smoke imprime `smoke js => true` e `out.vsim` passa a existir, começando com `vsim 1` | OK | comando do critério com `VHDLSIM_PROJECT=$P` (cópia temporária) → `smoke js => true`; `ls $P` → `out.vsim` (1754 bytes); `head -3 $P/out.vsim` → `vsim 1` / `main counter` / `circuit counter`; `git status --short examples` → vazio |
+| 6 | Critério 6: roteiro novo em `tests/ui/`; `npm run test:ui` passa com todos; retorno traz a captura | OK | `tests/ui/export-vsim.ui.mjs`; `npm run test:ui` → `ui-test: 26 script(s)`, `ok   export-vsim`, `ui-test: all 26 passed`, `test:ui exit=0`; `out/ui-shots/export-vsim.png` refeita às 12:59 e conferida por olho (diálogo com `bad`, `counter`, `half_adder` selecionada, modo Faithful com descrição, botões `Cancel` e `Export…`); o retorno aponta para ela |
+| 7 | Pedido 1: registro de modos em `modes.ts` com `id`, `label`, `description` e função de tradução; modo `faithful` com os textos pedidos | OK | `src/renderer/src/features/export/modes.ts:28-35` (textos iguais aos do pedido; `translate: translateVhdl`) |
+| 8 | Pedido 2: a ação lê os arquivos com `api.readFile`, chama o modo e `writeVsim` | OK | `useVsimExport.ts:29-31`, `:48`, `:54` |
+| 9 | Pedido 2: com problemas, uma linha `<caminho>:<linha>:1: <mensagem>` por problema, depois `Export to vibesim (<label>) failed: <n> unsupported construct(s).`, e nada é gravado | OK | `useVsimExport.ts:49-53`; roteiro → `# /tmp/…/bad.vhd:10:1: a combinational process …` com `"link":true`, `# Export to vibesim (Faithful) failed: 1 unsupported construct(s).`, `"badFile":null`; sonda própria (`export vsim counter_tb y.vsim`) → 5 linhas `counter_tb.vhd:<n>:1:`, `failed: 5 unsupported construct(s).`, `y.vsim` não criado |
+| 10 | Pedido 2: sem problemas, escreve `Exported <entidade> to <caminho> (<label> mode)` e a contagem de circuitos e componentes | OK | `useVsimExport.ts:62-64`; roteiro → `# Exported half_adder to /tmp/…/out/ha.vsim (Faithful mode)`, `# 1 circuit(s), 2 component(s).` |
+| 11 | Pedido 3: lista **Entity** só com entidades com portas; marcada por padrão a que o Top testbench instancia | OK | `entities.ts:10-12`; `ExportDialog.tsx:45-46`; roteiro → `"entities":["bad","counter+sel","half_adder"]` (Top `counter_tb`, que não aparece) |
+| 12 | Pedido 3: último modo usado fica marcado, guardado em `localStorage` | OK | `modes.ts:49-68`; `ExportDialog.tsx:31`; `useVsimExport.ts:41`; teste `✓ remembers the last mode used`; roteiro → `"lastMode":"faithful"` |
+| 13 | Pedido 3: botões `Export…` e `Cancel`; `Export…` digita `export vsim -<modo> <entidade>`; `Cancel` não digita nada | OK | `ExportDialog.tsx:87-94`; `App.tsx:1003`; roteiro → `"buttons":["Cancel","Export…"]`, `"typed":"ModelSim> export vsim -faithful counter"`, `commandsBefore` 4 = `commandsAfterCancel` 4 |
+| 14 | Pedido 4: `saveTextDialog(defaultName, content, extensions)` no contrato, no handler e no diálogo nativo; nome sugerido `<entidade>.vsim` na pasta do projeto | OK | `src/shared/contract.ts:122`; `src/main/ipc/handlers.ts:62-63`; `src/main/ipc/dialogs.ts:53-57`; `useVsimExport.ts:56` (`${dir}/${entity}.vsim`, `['vsim']`); o preload repassa todos os argumentos (`src/preload/index.ts:14`) |
+| 15 | Pedido 5: valor `export-vsim` em `MenuAction`; item desabilitado sem projeto aberto | OK | `contract.ts:33`; `App.tsx:727` (`'export-vsim': !hasProject`); `tests/shared/menu.test.ts` → `✓ lists every MenuAction exactly once`. O estado desabilitado foi conferido só por leitura (o roteiro abre sempre com projeto) |
+| 16 | Pedido 6: comando `export vsim [-<modo>] [<entidade>] [<arquivo>]`; aceita qualquer `-<id>` do registro; sem modo usa o último; sem entidade usa a regra padrão sem abrir o diálogo; com arquivo grava direto com `api.writeFile` | OK | `commands.ts:202-224` (`isExportModeId`), `:294-295`; `App.tsx:529-537`, `:660-661`; `useVsimExport.ts:57-60`; smoke do critério 5 gravou `$P/out.vsim` sem diálogo |
+| 17 | Pedido 6: `help.ts` e tabela de comandos do `README.md` atualizados | OK | `src/renderer/src/features/transcript/help.ts:34-35`; `README.md:126` |
+| 18 | Pedido 7: linha em Recursos e linha em Limitações do `README.md` | OK | `README.md:97`, `README.md:153` (cita lógica combinacional, instâncias, registradores em molde fixo, soma, subtração e comparações) |
+| 19 | Premissa: abas com alterações são salvas antes de exportar | OK | `App.tsx:531` (`await saveEditors()` antes de ler os arquivos) |
+| 20 | Escopo: `src/shared/vsim/` não alterado nesta fase | OK | datas de modificação em `src/shared/vsim/` vão de 12:18 a 12:42, todas anteriores aos arquivos desta fase (12:48 a 12:49) e iguais às registradas na verificação da Fase 03; `git diff --stat` não lista `src/main/ghdl/` |
+| 21 | Arquivos do retorno existem e batem com `git status` / `git diff` | OK | `git diff --stat` → os 10 arquivos alterados citados; novos: `features/export/` (4 arquivos), `tests/renderer/export.test.ts`, `tests/ui/export-vsim.ui.mjs`. Nenhum arquivo alterado que o retorno não cite |
+| 22 | Documentação de código: cabeçalho de módulo e JSDoc no que é exportado | OK | `modes.ts:1-5`, `:27`, `:39-51`, `:61`; `entities.ts:1-4`, `:9`, `:14-21`; `useVsimExport.ts:1-5`, `:25`, `:28`, `:33-36`; `ExportDialog.tsx:1-5`, `:22-25`; `commands.ts:55-59`, `:205-208`; `App.tsx:524-528`; `contract.ts:116-121`; `dialogs.ts:49-52`; `export-vsim.ui.mjs:1-10`. Sem `TODO`/`FIXME` em `features/export/` |
+| 23 | `tests/shared/menu.test.ts` alterado (uma linha), fora das pastas de "Pode mexer" | NÃO PEDIDO | `git diff tests/shared/menu.test.ts` → `+  'export-vsim': true,`. Declarado no retorno; sem a linha o `tsc` falha (`Record<MenuAction, true>`), ou seja, o critério 1 exige a mudança |
+| 24 | Mensagem `Export to vibesim (<label>) failed: entity "<nome>" not found in project files.` | NÃO PEDIDO | `useVsimExport.ts:47`; sonda própria (`export vsim -faithful nope x.vsim`) → essa linha, e `x.vsim` não criado. Declarado no retorno |
+| 25 | `extensions` de `saveTextDialog` ficou opcional (o pedido escreve três parâmetros) | NÃO PEDIDO | `contract.ts:122`; mantém a chamada de Save Wave Format (`App.tsx:482`). Declarado no retorno |
+| 26 | Gravação pelo diálogo nativo de salvar (caminho sem `<arquivo>`), com o filtro `*.vsim` | NÃO VERIFICÁVEL | o diálogo nativo não pode ser dirigido pela página nem pela tela virtual; conferido só por leitura (`useVsimExport.ts:56`, `dialogs.ts:53-57`). O retorno também lista como não testado |
+| 27 | O arquivo `.vsim` exportado abre no vibesim | NÃO VERIFICÁVEL | não há vibesim neste ambiente; só foi conferido que o arquivo começa com `vsim 1` / `main counter` / `circuit counter` |
+
+## Falhas e lacunas
+- Nenhuma falha em critério de aceite.
+- Critério 5 ao pé da letra pede `examples/counter/out.vsim`; o arquivo foi criado e conferido na cópia temporária, por regra do perfil do projeto (nunca apontar `VHDLSIM_PROJECT` para `examples/`).
+- `help.ts:34` escreve `-faithful` à mão, sem ler o registro de modos; a Fase 06 terá de editar essa linha ao acrescentar o segundo modo (a mensagem de uso e o analisador em `commands.ts` já leem o registro).
+- `export vsim out.vsim` (um nome só) é lido como entidade e termina em `entity "out.vsim" not found`; segue a ordem do pedido, mas a mensagem não sugere que faltou a entidade. Declarado no retorno.
+- O diálogo mostra por um instante a primeira entidade da lista como selecionada, até os arquivos serem lidos (`ExportDialog.tsx:28`, `:46`); um `Export…` imediato exportaria essa, não a que o testbench instancia.
+- O último modo usado é gravado antes de a exportação terminar, inclusive quando ela falha ou é cancelada (`useVsimExport.ts:41`); o pedido não diz quando gravar.
+- Manual de uso (`_docs/`) não foi atualizado: fica para a `documentador-manual` no fim do bloco. Declarado no retorno.
+- A seção Limitações do `README.md` ainda diz que não há scripts `.do`/Tcl, embora a tabela documente `do`; anterior a esta fase, apontado no retorno.
+
+## Não verificado
+- Diálogo nativo de salvar e seu filtro `*.vsim` (item 26).
+- Comportamento no vibesim de verdade (item 27).
+- Item de menu desabilitado sem projeto aberto: só por leitura do código (`App.tsx:727`), sem execução.
+- `src/shared/vsim/` está fora do git (pasta ainda não versionada); a conferência de que não mudou foi pela data de modificação, não por `git diff`.

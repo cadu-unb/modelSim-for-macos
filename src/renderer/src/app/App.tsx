@@ -15,6 +15,10 @@ import { formatTime } from '@shared/waveform/time'
 import { valueAt, type VcdSignal } from '@shared/waveform/vcd'
 import { api, errorMessage } from '../services/api'
 import EditorPane from '../features/editor/EditorPane'
+import { defaultExportEntity } from '../features/export/entities'
+import ExportDialog from '../features/export/ExportDialog'
+import { loadExportMode, type ExportModeId } from '../features/export/modes'
+import { readSources, useVsimExport } from '../features/export/useVsimExport'
 import { useEditorTabs, WAVE_TAB } from '../features/editor/useEditorTabs'
 import LibraryPanel from '../features/project/LibraryPanel'
 import ProjectPanel from '../features/project/ProjectPanel'
@@ -163,7 +167,9 @@ export default function App() {
   const [exportingImage, setExportingImage] = useState(false)
   /** the Start Simulation dialog is open */
   const [startingSim, setStartingSim] = useState(false)
-  dialogOpen.current = !!prompt || exportingImage || startingSim
+  /** the Export to vibesim dialog is open */
+  const [exportingVsim, setExportingVsim] = useState(false)
+  dialogOpen.current = !!prompt || exportingImage || startingSim || exportingVsim
   /** set by the wave window: renders what it shows as a PNG image */
   const waveImage = useRef<WaveImageSource | null>(null)
   /** set by the wave window: its zoom actions and the time of its active cursor */
@@ -512,6 +518,33 @@ export default function App() {
     }
   }
 
+  // ---------- export to vibesim (.vsim) ----------
+  const runVsimExport = useVsimExport(log)
+
+  /**
+   * `export vsim`: save the open editors (the translation reads the files from disk) and export.
+   * What the command leaves out is filled in: the last mode used and the default entity for the
+   * current top. A mode that synthesizes first compiles what changed, as a run does.
+   */
+  const exportVsim = async (c: { mode?: ExportModeId; entity?: string; file?: string }): Promise<Failure | void> => {
+    if (!project.dir) return { error: 'No project open.' }
+    const saved = await saveEditors()
+    const files = await project.refresh()
+    const entity = c.entity ?? defaultExportEntity(files, project.top, await readSources(files))
+    if (!entity) return { error: 'export vsim: no entity with ports in this project.' }
+    const outcome = await runVsimExport({
+      dir: project.dir,
+      files,
+      entity,
+      mode: c.mode ?? loadExportMode(),
+      file: c.file,
+      std: sim.std,
+      // `sim.needsCompile` here predates the save above, so what it saved counts as a change too
+      compile: async () => (saved || sim.needsCompile ? sim.compile('out-of-date') : true)
+    })
+    if (outcome === 'failed') return { error: 'export to vibesim failed.', reported: true }
+  }
+
   /**
    * Run `work` on the absolute path of a file named in a Transcript command; a relative name is
    * under the project folder. Gives the failure when the file cannot be named or `work` throws.
@@ -633,6 +666,8 @@ export default function App() {
         return sim.setStd(c.std)
       case 'theme':
         return setThemeChoice(c.theme)
+      case 'export-vsim':
+        return exportVsim(c)
       case 'write-format':
         return withFile(c.path, async (path) => {
           await api.writeFile(path, toWaveDo(session.waves))
@@ -697,7 +732,8 @@ export default function App() {
     break: !busy,
     restart: !hasProject,
     'new-file': !hasProject,
-    'export-wave-image': !sim.vcd
+    'export-wave-image': !sim.vcd,
+    'export-vsim': !hasProject
   }
   const isMenuItemDisabled = (item: MenuEntry) => 'action' in item && !!disabledActions[item.action]
   /** a panel item of the View menu is marked while its panel is shown; a theme item, while its theme is the chosen one */
@@ -724,6 +760,7 @@ export default function App() {
     'save-wave-format': () => void saveWaveFormat(),
     'load-wave-format': () => void loadWaveFormat(),
     'export-wave-image': exportImageDialog,
+    'export-vsim': () => setExportingVsim(true),
     'toggle-project': () => togglePanelShown('project'),
     'toggle-objects': () => togglePanelShown('objects'),
     'toggle-transcript': () => togglePanelShown('transcript'),
@@ -965,6 +1002,16 @@ export default function App() {
           // the choice is a `vsim` command: it is shown in the Transcript and takes the same path as a typed one
           onOk={(entity, arch, unit) => void runCommand(`vsim -t ${unit} work.${entity}${arch ? `(${arch})` : ''}`)}
           onClose={() => setStartingSim(false)}
+        />
+      )}
+      {exportingVsim && project.dir && (
+        <ExportDialog
+          files={project.files}
+          top={project.top}
+          ghdlAvailable={!!ghdl.path}
+          // the choice is an `export vsim` command: it is shown in the Transcript and takes the same path as a typed one
+          onExport={(entity, mode) => void runCommand(`export vsim -${mode} ${entity}`)}
+          onClose={() => setExportingVsim(false)}
         />
       )}
       {exportingImage && <ExportImageDialog onExport={(background) => void exportImage(background)} onClose={() => setExportingImage(false)} />}

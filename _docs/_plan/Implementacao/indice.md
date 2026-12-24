@@ -30,12 +30,12 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [03](Bloco_04/Fase_03.md) | Compilar selecionado e compilar só o que mudou | aprovada com ressalvas | 01·02 |
 | | [04](Bloco_04/Fase_04.md) | Roteiros `.do` e comandos `examine`, `quit -sim`, `wave zoom`, `echo` | aprovada com ressalvas | nada |
 | | [05](Bloco_04/Fase_05.md) | Diálogo Start Simulation (biblioteca, unidade, arquitetura e unidade de tempo) | aprovada com ressalvas | 02·03 |
-| 05 Exportar para o vibesim | [01](Bloco_05/Fase_01.md) | Modelo de circuito e gravador do formato `.vsim` | pendente | nada |
-| | [02](Bloco_05/Fase_02.md) | Tradutor de VHDL estrutural e de fluxo de dados | pendente | 05·01 |
-| | [03](Bloco_05/Fase_03.md) | Registradores e aritmética básica no tradutor | pendente | 05·02 |
-| | [04](Bloco_05/Fase_04.md) | Exportar para o vibesim pela interface (modo fiel) | pendente | 05·02, 01·02 |
-| | [05](Bloco_05/Fase_05.md) | Síntese pelo GHDL e tradução do resultado | pendente | 05·03 |
-| | [06](Bloco_05/Fase_06.md) | Dois modos de exportação, com a diferença clara para o usuário | pendente | 05·04, 05·05 |
+| 05 Exportar para o vibesim | [01](Bloco_05/Fase_01.md) | Modelo de circuito e gravador do formato `.vsim` | aprovada com ressalvas | nada |
+| | [02](Bloco_05/Fase_02.md) | Tradutor de VHDL estrutural e de fluxo de dados | aprovada com ressalvas | 05·01 |
+| | [03](Bloco_05/Fase_03.md) | Registradores e aritmética básica no tradutor | aprovada com ressalvas | 05·02 |
+| | [04](Bloco_05/Fase_04.md) | Exportar para o vibesim pela interface (modo fiel) | aprovada com ressalvas | 05·02, 01·02 |
+| | [05](Bloco_05/Fase_05.md) | Síntese pelo GHDL e tradução do resultado | aprovada com ressalvas | 05·03 |
+| | [06](Bloco_05/Fase_06.md) | Dois modos de exportação, com a diferença clara para o usuário | aprovada com ressalvas | 05·04, 05·05 |
 | 06 Arremates | [01](Bloco_06/Fase_01.md) | Pendências dos blocos 01 e 02 | aprovada com ressalvas | nada |
 | | [02](Bloco_06/Fase_02.md) | Testes de interface em tela virtual (`npm run test:ui`) | aprovada com ressalvas | nada |
 | 07 Arranjo e temas | [01](Bloco_07/Fase_01.md) | Painéis que mudam de lugar, somem e voltam | aprovada com ressalvas | 06·02 |

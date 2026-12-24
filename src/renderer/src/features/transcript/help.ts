@@ -31,6 +31,10 @@ export const HELP = [
   '                       e.g. force clock 0 0, 1 50 -repeat 100   force reset 1   force dload 16#9',
   '  force                list active forces',
   '  noforce <sig>|*      remove forces (takes effect on the next run)',
+  '  export vsim [-faithful|-synth] [<entity>] [<file.vsim>]   export an entity to a vibesim file. No mode: the last',
+  '                       one used; no entity: the one the testbench instantiates; no file: asks where to save',
+  '                       -faithful  mirrors your code: same signal names; refuses case, generate, combinational processes',
+  '                       -synth     GHDL synthesizes the design: any synthesizable VHDL; internal signals get generated names',
   '  std <08|93c>         VHDL standard',
   '  theme <dark|light|system>   color theme of the interface (system: the one of the operating system)',
   '  clear                clear the transcript'

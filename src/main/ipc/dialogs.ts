@@ -46,10 +46,13 @@ export async function chooseVcdFile(win: BrowserWindow): Promise<string | null> 
 /** Filter of a file dialog for these extensions (no dot); none when the list is empty. */
 const fileFilter = (extensions: string[]) => (extensions.length ? [{ name: extensions.map((e) => `*.${e}`).join(', '), extensions }] : [])
 
-/** Ask where to save a text file; `defaultPath` is the suggested name or path, and its extension the filter. */
-export async function chooseTextFileToSave(win: BrowserWindow, defaultPath: string): Promise<string | null> {
+/**
+ * Ask where to save a text file; `defaultPath` is the suggested name or path. The filter is
+ * `extensions` (no dot) or, without them, the extension of `defaultPath`.
+ */
+export async function chooseTextFileToSave(win: BrowserWindow, defaultPath: string, extensions?: string[]): Promise<string | null> {
   const ext = extname(defaultPath).slice(1)
-  const r = await dialog.showSaveDialog(win, { defaultPath, filters: fileFilter(ext ? [ext] : []), properties: ['createDirectory', 'showOverwriteConfirmation'] })
+  const r = await dialog.showSaveDialog(win, { defaultPath, filters: fileFilter(extensions ?? (ext ? [ext] : [])), properties: ['createDirectory', 'showOverwriteConfirmation'] })
   return r.canceled ? null : r.filePath || null
 }
 
