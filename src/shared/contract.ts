@@ -24,6 +24,9 @@ export type MenuAction =
   | 'restart'
   | 'break'
   | 'new-file'
+  | 'save-wave-format'
+  | 'load-wave-format'
+  | 'export-wave-image'
 
 /** Items of the right-click menu of a project file. */
 export type FileAction = 'open' | 'rename' | 'duplicate' | 'reveal' | 'copy-path' | 'set-top' | 'trash'
@@ -81,6 +84,21 @@ export interface Api {
   newProjectDialog(): Promise<{ dir: string; files: string[] } | null>
   addFilesToProject(dir: string): Promise<string[]>
   fileContextMenu(path: string, topEntity: string | null): Promise<FileAction | null>
+  /**
+   * Ask where to save a text file and write `content` there. `defaultName` is the suggested file
+   * name, or an absolute path to also choose the folder the dialog opens in; its extension is the
+   * filter of the dialog. Gives the path written, or `null` when the dialog is cancelled.
+   */
+  saveTextDialog(defaultName: string, content: string): Promise<string | null>
+  /**
+   * Ask where to save a PNG image and write it there. `defaultName` is the suggested file name, or
+   * an absolute path to also choose the folder the dialog opens in; `dataBase64` is the content of
+   * the file in base64. The file is written only at the path chosen in the dialog. Gives that path,
+   * or `null` when the dialog is cancelled.
+   */
+  savePngDialog(defaultName: string, dataBase64: string): Promise<string | null>
+  /** Ask for a text file with one of `extensions` (no dot, e.g. `['do']`) and read it; `null` when the dialog is cancelled. */
+  openTextDialog(extensions: string[]): Promise<{ path: string; content: string } | null>
   // --- project and files ---
   lastProject(): Promise<string | null>
   setLastProject(dir: string): Promise<void>
@@ -123,6 +141,9 @@ const METHODS: Record<InvokeMethod, true> = {
   newProjectDialog: true,
   addFilesToProject: true,
   fileContextMenu: true,
+  saveTextDialog: true,
+  savePngDialog: true,
+  openTextDialog: true,
   lastProject: true,
   setLastProject: true,
   listProject: true,

@@ -16,15 +16,15 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [03](Bloco_02/Fase_03.md) | Não elaborar de novo quando nada mudou | aprovada | nada |
 | | [04](Bloco_02/Fase_04.md) | Analisar o VCD fora da thread da interface | aprovada com ressalvas | nada |
 | | [05](Bloco_02/Fase_05.md) | Transcript em lote e sem pintar o que não aparece | aprovada | nada |
-| 03 Janela de ondas | [01](Bloco_03/Fase_01.md) | Divisores na onda e lista de itens com tipos | pendente | nada |
-| | [02](Bloco_03/Fase_02.md) | Seleção múltipla na lista de sinais | pendente | 03·01 |
-| | [03](Bloco_03/Fase_03.md) | Grupos de sinais | pendente | 03·02 |
-| | [04](Bloco_03/Fase_04.md) | Vários cursores, com nome e trava | pendente | 03·02 |
-| | [05](Bloco_03/Fase_05.md) | Buscar por valor, por borda e por nome | pendente | 03·02 |
-| | [06](Bloco_03/Fase_06.md) | Cor, altura e mais bases por sinal | pendente | 03·02 |
-| | [07](Bloco_03/Fase_07.md) | Salvar e carregar o formato da onda (`wave.do`) | pendente | 03·01, 01·02 |
-| | [08](Bloco_03/Fase_08.md) | Exportar a onda como imagem | pendente | 01·02 |
-| | [09](Bloco_03/Fase_09.md) | Pintura rápida de ondas grandes | pendente | 03·01 |
+| 03 Janela de ondas | [01](Bloco_03/Fase_01.md) | Divisores na onda e lista de itens com tipos | aprovada | nada |
+| | [02](Bloco_03/Fase_02.md) | Seleção múltipla na lista de sinais | aprovada com ressalvas | 03·01 |
+| | [03](Bloco_03/Fase_03.md) | Grupos de sinais | aprovada com ressalvas | 03·02 |
+| | [04](Bloco_03/Fase_04.md) | Vários cursores, com nome e trava | aprovada com ressalvas | 03·02 |
+| | [05](Bloco_03/Fase_05.md) | Buscar por valor, por borda e por nome | aprovada com ressalvas | 03·02 |
+| | [06](Bloco_03/Fase_06.md) | Cor, altura e mais bases por sinal | aprovada com ressalvas | 03·02 |
+| | [07](Bloco_03/Fase_07.md) | Salvar e carregar o formato da onda (`wave.do`) | aprovada com ressalvas | 03·01, 01·02 |
+| | [08](Bloco_03/Fase_08.md) | Exportar a onda como imagem | aprovada com ressalvas | 01·02 |
+| | [09](Bloco_03/Fase_09.md) | Pintura rápida de ondas grandes | aprovada com ressalvas | 03·01 |
 | 04 Janelas e comandos do ModelSim | [01](Bloco_04/Fase_01.md) | Abas laterais Project, Library e sim | pendente | nada |
 | | [02](Bloco_04/Fase_02.md) | Painel Objects com valores e tipo de cada sinal | pendente | 04·01 |
 | | [03](Bloco_04/Fase_03.md) | Compilar selecionado e compilar só o que mudou | pendente | 01·02 |

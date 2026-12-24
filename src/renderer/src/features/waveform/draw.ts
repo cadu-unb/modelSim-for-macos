@@ -3,30 +3,65 @@
  * needs comes in `WaveScene`, so it can be changed without touching the React component.
  */
 import { formatValue } from '@shared/waveform/radix'
+import { visibleSpans } from '@shared/waveform/spans'
 import { formatTime } from '@shared/waveform/time'
-import { changeIndexAt } from '@shared/waveform/vcd'
-import { MONO_FONT } from './theme'
+import type { Cursor } from './cursors'
+import { DEFAULT_WAVE_COLOR, MONO_FONT, WAVE_COLORS, waveColor, type WaveColor } from './theme'
 import { rulerStep, type View } from './timeAxis'
-import type { Row } from './waveItems'
+import { rowAt, type Row, type RowLayout } from './waveItems'
 
-export const ROW_H = 24
 export const RULER_H = 28
 
-export const COLORS = {
+/** Colors of one painting of the waves. `COLORS` is the one of the screen; the image export has a light one too. */
+export interface WavePalette {
+  bg: string
+  grid: string
+  /** trace of a signal without a color of its own; always `signals[DEFAULT_WAVE_COLOR]` */
+  wave: string
+  /** the same trace when its row is selected */
+  waveSel: string
+  divider: string
+  group: string
+  x: string
+  z: string
+  u: string
+  text: string
+  ruler: string
+  rulerText: string
+  /** tick marks of the ruler */
+  tick: string
+  /** area after the last simulated time */
+  beyond: string
+  cursorActive: string
+  cursor: string
+  /** text of the cursor label, over the color of its cursor */
+  cursorText: string
+  /** trace color of each name a signal can have chosen */
+  signals: Record<WaveColor, string>
+}
+
+export const COLORS: WavePalette = {
   bg: '#000000',
   grid: '#1c2a1c',
-  wave: '#3fe05a',
+  wave: WAVE_COLORS[DEFAULT_WAVE_COLOR],
   waveSel: '#9dffad',
+  divider: '#1b211b',
+  group: '#161c26',
   x: '#ff4040',
   z: '#ffd24a',
   u: '#ff7a3d',
   text: '#e8ffe8',
   ruler: '#141414',
   rulerText: '#bdbdbd',
-  c1: '#ffe14d',
-  c2: '#4dd8ff'
+  tick: '#555',
+  beyond: '#0b0b0b',
+  cursorActive: '#ffe14d',
+  cursor: '#4dd8ff',
+  cursorText: '#000',
+  signals: WAVE_COLORS
 }
-const C = COLORS
+/** dash pattern of the line of a locked cursor */
+const LOCKED_DASH = [4, 3]
 
 export interface WaveScene {
   wave: HTMLCanvasElement
@@ -36,21 +71,31 @@ export interface WaveScene {
   height: number
   view: View
   rows: Row[]
+  /** vertical position of each row (`rowLayout(rows)`) */
+  layout: RowLayout
   scrollTop: number
-  selected: number | null
-  cursors: [number | null, number | null]
+  /** indexes of the selected rows */
+  selected: ReadonlySet<number>
+  cursors: Cursor[]
+  /** id of the active cursor, painted apart; null = none */
+  activeCursor: string | null
   /** last displayed time (VCD units) */
   end: number
   timescaleFs: number
+  /** colors to paint with; absent = the ones of the screen (`COLORS`) */
+  palette?: WavePalette
+  /** device pixels per CSS pixel of the canvases; absent = the one of the screen */
+  pixelRatio?: number
 }
 
 const isMeta = (v: string) => /[^01HLhl]/.test(v)
 
-function scalarColor(v: string) {
+/** Color that marks an undefined scalar value (`Z`, `U`, `X`…); null for a defined one, drawn in the color of its signal. */
+function scalarMetaColor(v: string, C: WavePalette): string | null {
   const c = v.toUpperCase()
   if (c === 'Z') return C.z
   if (c === 'U') return C.u
-  if (c === '1' || c === '0' || c === 'H' || c === 'L') return C.wave
+  if (c === '1' || c === '0' || c === 'H' || c === 'L') return null
   return C.x
 }
 
@@ -64,9 +109,11 @@ function fitCanvas(c: HTMLCanvasElement, w: number, h: number, dpr: number) {
   }
 }
 
+/** Paint the ruler and the visible rows (waves, divider and group bands, selection, cursors) of `scene`. */
 export function drawWaves(scene: WaveScene) {
-  const { wave: cv, ruler: rc, view, rows, scrollTop, selected, cursors, end: endTime, timescaleFs: ts } = scene
-  const dpr = window.devicePixelRatio || 1
+  const { wave: cv, ruler: rc, view, rows, layout, scrollTop, selected, cursors, activeCursor, end: endTime, timescaleFs: ts } = scene
+  const C = scene.palette ?? COLORS
+  const dpr = scene.pixelRatio ?? (window.devicePixelRatio || 1)
   const W = scene.width
   const H = Math.max(0, scene.height)
   fitCanvas(cv, W, H, dpr)
@@ -93,7 +140,7 @@ export function drawWaves(scene: WaveScene) {
   g.lineWidth = 1
   for (let i = Math.ceil(t0 / step), t = i * step; t <= t1; i++, t = i * step) {
     const x = Math.round(toX(t)) + 0.5
-    r.strokeStyle = '#555'
+    r.strokeStyle = C.tick
     r.beginPath()
     r.moveTo(x, RULER_H - 8)
     r.lineTo(x, RULER_H)
@@ -107,55 +154,58 @@ export function drawWaves(scene: WaveScene) {
   }
   const endX = toX(endTime)
   if (endX < W) {
-    g.fillStyle = '#0b0b0b'
+    g.fillStyle = C.beyond
     g.fillRect(Math.max(0, endX), 0, W - Math.max(0, endX), H)
   }
 
   // rows
   g.font = '12px ' + MONO_FONT
   g.textBaseline = 'middle'
-  const first = Math.floor(scrollTop / ROW_H)
-  const last = Math.min(rows.length - 1, Math.ceil((scrollTop + H) / ROW_H))
-  for (let i = first; i <= last; i++) {
+  // scrolled past the last row (the list has spare space at its end): nothing to paint
+  const first = scrollTop < layout.height ? Math.max(0, rowAt(layout, scrollTop)) : rows.length
+  for (let i = first; i < rows.length && layout.rows[i].top < scrollTop + H; i++) {
     const row = rows[i]
-    const yTop = i * ROW_H - scrollTop
-    if (i === selected) {
-      g.fillStyle = 'rgba(70,110,180,0.18)'
-      g.fillRect(0, yTop, W, ROW_H)
+    const yTop = layout.rows[i].top - scrollTop
+    const rowH = layout.rows[i].height
+    // dividers and group headers are bands without a wave
+    if (row.kind !== 'signal') {
+      g.fillStyle = row.kind === 'group' ? C.group : C.divider
+      g.fillRect(0, yTop, W, rowH)
     }
-    if (!row?.sig) continue
+    const sel = selected.has(i)
+    if (sel) {
+      g.fillStyle = 'rgba(70,110,180,0.18)'
+      g.fillRect(0, yTop, W, rowH)
+    }
+    if (!row.sig) continue
     const sig = row.sig
     const ch = sig.changes
     if (!ch.length) continue
     const hi = yTop + 4
-    const lo = yTop + ROW_H - 4
+    const lo = yTop + rowH - 4
     const mid = (hi + lo) / 2
     const scalar = sig.width === 1 && sig.kind !== 'real'
-    let k = Math.max(0, changeIndexAt(sig, t0))
-    const sel = i === selected
+    // color of the defined values of this row; undefined ones keep their own colors below.
+    // Only the default color has a lighter shade for a selected row: the others rely on the thicker line.
+    const chosen = row.kind === 'signal' ? waveColor(row.color, C.signals) : C.wave
+    const wave = sel && chosen === C.wave ? C.waveSel : chosen
     g.lineWidth = sel ? 1.6 : 1.1
-    while (k < ch.length) {
-      const segStart = ch[k].t
-      if (segStart > t1) break
-      let x0 = Math.max(toX(Math.max(segStart, ch[0].t)), -2)
-      let nextT = k + 1 < ch.length ? ch[k + 1].t : endTime
-      let x1 = Math.min(toX(nextT), W + 2)
-      // collapse sub-pixel activity into a dense block
-      if (x1 - x0 < 2 && k + 1 < ch.length) {
-        let j = k + 1
-        while (j + 1 < ch.length && toX(ch[j + 1].t) - x0 < 3) j++
-        x1 = Math.min(toX(ch[j].t), W + 2)
-        g.fillStyle = scalar ? C.wave : C.wave
+    // the number of spans follows the width of the canvas, not the number of changes of the signal
+    const spans = visibleSpans(ch, t0, t1, view.scale, endTime)
+    for (let n = 0; n < spans.length; n++) {
+      const { x0, x1, v, dense } = spans[n]
+      // sub-pixel activity: one block
+      if (dense) {
+        g.fillStyle = chosen
         g.globalAlpha = 0.55
         g.fillRect(x0, hi, Math.max(1, x1 - x0), lo - hi)
         g.globalAlpha = 1
-        k = j
         continue
       }
-      const v = ch[k].v
       if (scalar) {
-        const col = scalarColor(v)
-        g.strokeStyle = sel && col === C.wave ? C.waveSel : col
+        const metaCol = scalarMetaColor(v, C)
+        const col = metaCol ?? wave
+        g.strokeStyle = col
         const c = v.toUpperCase()
         g.beginPath()
         if (c === '1' || c === 'H') {
@@ -179,9 +229,10 @@ export function drawWaves(scene: WaveScene) {
         }
         g.stroke()
         // edge to next value
-        if (k + 1 < ch.length && ch[k + 1].t <= t1) {
-          const xn = Math.round(toX(ch[k + 1].t)) + 0.5
-          g.strokeStyle = scalarColor(ch[k + 1].v) === C.wave && col === C.wave ? g.strokeStyle : C.x
+        const next = spans[n + 1]
+        if (next) {
+          const xn = Math.round(next.x0) + 0.5
+          g.strokeStyle = scalarMetaColor(next.v, C) === null && metaCol === null ? wave : C.x
           g.beginPath()
           g.moveTo(xn, hi)
           g.lineTo(xn, lo)
@@ -190,8 +241,8 @@ export function drawWaves(scene: WaveScene) {
       } else {
         const meta = sig.kind !== 'real' && isMeta(v)
         const allZ = /^z+$/i.test(v)
-        const col = allZ ? C.z : meta ? (/^u+$/i.test(v) ? C.u : C.x) : C.wave
-        g.strokeStyle = sel && col === C.wave ? C.waveSel : col
+        const col = allZ ? C.z : meta ? (/^u+$/i.test(v) ? C.u : C.x) : wave
+        g.strokeStyle = col
         const s = Math.min(3, (x1 - x0) / 2)
         g.beginPath()
         if (allZ) {
@@ -232,32 +283,35 @@ export function drawWaves(scene: WaveScene) {
           }
         }
       }
-      k++
     }
   }
 
-  // cursors
-  const drawCursor = (t: number | null, color: string) => {
-    if (t === null) return
-    const x = Math.round(toX(t)) + 0.5
+  // cursors: the others first, so the active one is painted over them
+  const drawCursor = (c: Cursor, color: string) => {
+    // a cursor left beyond the end of a shorter run is kept in the list but not shown
+    if (c.t > endTime) return
+    const x = Math.round(toX(c.t)) + 0.5
     if (x < -1 || x > W + 1) return
     g.strokeStyle = color
     g.lineWidth = 1
+    g.setLineDash(c.locked ? LOCKED_DASH : [])
     g.beginPath()
     g.moveTo(x, 0)
     g.lineTo(x, H)
     g.stroke()
-    const label = formatTime(t * ts)
+    g.setLineDash([])
+    const label = `${c.name}: ${formatTime(c.t * ts)}`
     r.font = 'bold 11px ' + MONO_FONT
     const tw = r.measureText(label).width + 8
     const bx = Math.min(Math.max(0, x - tw / 2), W - tw)
     r.fillStyle = color
     r.fillRect(bx, RULER_H - 14, tw, 14)
-    r.fillStyle = '#000'
+    r.fillStyle = C.cursorText
     r.textBaseline = 'middle'
     r.fillText(label, bx + 4, RULER_H - 7)
     r.textBaseline = 'top'
   }
-  drawCursor(cursors[1], C.c2)
-  drawCursor(cursors[0], C.c1)
+  for (const c of cursors) if (c.id !== activeCursor) drawCursor(c, C.cursor)
+  const active = cursors.find((c) => c.id === activeCursor)
+  if (active) drawCursor(active, C.cursorActive)
 }

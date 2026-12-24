@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { createWaveView } from '../../src/renderer/src/features/waveform/waveView'
+import { addCursor, moveCursor } from '../../src/renderer/src/features/waveform/cursors'
+import { activeCursorOf, createWaveView } from '../../src/renderer/src/features/waveform/waveView'
 
 describe('waveView', () => {
   it('starts with the default view, no cursors and no scroll', () => {
-    expect(createWaveView().get()).toEqual({ view: { start: 0, scale: 1 }, cursors: [null, null], scrollTop: 0 })
+    expect(createWaveView().get()).toEqual({ view: { start: 0, scale: 1 }, cursors: [], activeCursor: null, scrollTop: 0 })
   })
 
   it('set notifies every subscriber', () => {
@@ -35,19 +36,23 @@ describe('waveView', () => {
     const store = createWaveView()
     store.set({ view: { start: 10, scale: 2 }, scrollTop: 7 })
     const view = store.get().view
-    store.set({ cursors: [25, null] })
-    expect(store.get().cursors).toEqual([25, null])
+    const cursors = addCursor([], 25)
+    store.set({ cursors, activeCursor: 'c1' })
+    expect(store.get().cursors).toBe(cursors)
+    expect(activeCursorOf(store.get())).toBe(cursors[0])
     expect(store.get().view).toBe(view)
     expect(store.get().scrollTop).toBe(7)
   })
 
   it('does not notify nor replace the state when nothing changes', () => {
     const store = createWaveView()
-    store.set({ cursors: [5, 9], scrollTop: 3 })
+    store.set({ cursors: addCursor(addCursor([], 5), 9), activeCursor: 'c1', scrollTop: 3 })
     const before = store.get()
     const fn = vi.fn()
     store.subscribe(fn)
-    store.set({ cursors: [5, 9] })
+    // moving a cursor to where it already is gives back the same list
+    store.set({ cursors: moveCursor(before.cursors, 'c1', 5) })
+    store.set({ activeCursor: 'c1' })
     store.set({ scrollTop: 3 })
     store.set({ view: before.view })
     expect(fn).not.toHaveBeenCalled()

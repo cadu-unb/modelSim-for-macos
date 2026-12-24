@@ -1,6 +1,6 @@
 /** Native dialogs and menus. Each returns the user's choice; no project logic lives here. */
 import { BrowserWindow, dialog, Menu } from 'electron'
-import { basename } from 'node:path'
+import { basename, extname } from 'node:path'
 import type { FileAction } from '@shared/contract'
 import type { Conflict } from '../project/fileOps'
 
@@ -40,6 +40,28 @@ export async function chooseVhdlFilesToAdd(win: BrowserWindow, projectDir: strin
 
 export async function chooseVcdFile(win: BrowserWindow): Promise<string | null> {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Waveform', extensions: ['vcd'] }] })
+  return r.canceled ? null : r.filePaths[0] ?? null
+}
+
+/** Filter of a file dialog for these extensions (no dot); none when the list is empty. */
+const fileFilter = (extensions: string[]) => (extensions.length ? [{ name: extensions.map((e) => `*.${e}`).join(', '), extensions }] : [])
+
+/** Ask where to save a text file; `defaultPath` is the suggested name or path, and its extension the filter. */
+export async function chooseTextFileToSave(win: BrowserWindow, defaultPath: string): Promise<string | null> {
+  const ext = extname(defaultPath).slice(1)
+  const r = await dialog.showSaveDialog(win, { defaultPath, filters: fileFilter(ext ? [ext] : []), properties: ['createDirectory', 'showOverwriteConfirmation'] })
+  return r.canceled ? null : r.filePath || null
+}
+
+/** Ask where to save a PNG image; `defaultPath` is the suggested name or path. The filter is always `*.png`. */
+export async function choosePngFileToSave(win: BrowserWindow, defaultPath: string): Promise<string | null> {
+  const r = await dialog.showSaveDialog(win, { defaultPath, filters: fileFilter(['png']), properties: ['createDirectory', 'showOverwriteConfirmation'] })
+  return r.canceled ? null : r.filePath || null
+}
+
+/** Ask for one text file with one of `extensions` (no dot). */
+export async function chooseTextFile(win: BrowserWindow, extensions: string[]): Promise<string | null> {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: fileFilter(extensions) })
   return r.canceled ? null : r.filePaths[0] ?? null
 }
 

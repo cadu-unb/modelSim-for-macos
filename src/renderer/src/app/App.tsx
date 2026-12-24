@@ -20,9 +20,12 @@ import { parseCommand, type Command } from '../features/transcript/commands'
 import { HELP } from '../features/transcript/help'
 import Transcript from '../features/transcript/Transcript'
 import { useTranscript } from '../features/transcript/useTranscript'
-import Waveform from '../features/waveform/Waveform'
-import { addSignals, matchSignals, setRadixAll } from '../features/waveform/waveItems'
+import type { ImageBackground } from '../features/waveform/exportImage'
+import Waveform, { type WaveImageSource } from '../features/waveform/Waveform'
+import { fromWaveDo, matchKeyCase, toWaveDo } from '../features/waveform/waveFormat'
+import { addSignals, addToGroup, groupItems, insertDivider, matchSignals, renameDivider, renameGroup, setRadixAll, signalKey } from '../features/waveform/waveItems'
 import { CloseIcon, WaveIcon } from '../ui/icons'
+import ExportImageDialog from './ExportImageDialog'
 import PromptDialog, { type Prompt } from './PromptDialog'
 import StatusBar from './StatusBar'
 import TitleBar from './TitleBar'
@@ -52,6 +55,9 @@ export default function App() {
   })
   const { leftW, bottomH, drag } = useSplitters()
   const [prompt, setPrompt] = useState<Prompt | null>(null)
+  const [exportingImage, setExportingImage] = useState(false)
+  /** set by the wave window: renders what it shows as a PNG image */
+  const waveImage = useRef<WaveImageSource | null>(null)
   const [ghdl, setGhdl] = useState<Pick<GhdlStatus, 'path' | 'version'>>({ path: null, version: null })
   const [windowInfo, setWindowInfo] = useState<WindowInfo | null>(null)
 
@@ -242,6 +248,113 @@ export default function App() {
     })
   }
 
+  /** Right-click → Insert Divider… on a wave signal: the divider goes before item `wi`. */
+  const insertDividerDialog = (wi: number) =>
+    setPrompt({
+      title: 'Insert divider: label',
+      value: '',
+      ok: 'Insert',
+      onOk: (label) => session.setWaves((ws) => insertDivider(ws, label.trim(), wi))
+    })
+
+  /** Right-click → Rename… on a wave divider. */
+  const renameDividerDialog = (id: string, label: string) =>
+    setPrompt({
+      title: 'Rename divider',
+      value: label,
+      ok: 'Rename',
+      onOk: (v) => session.setWaves((ws) => renameDivider(ws, id, v.trim()))
+    })
+
+  /** Right-click → Group… on several selected wave rows: `wis` are the indexes of the selected items. */
+  const groupDialog = (wis: number[]) =>
+    setPrompt({
+      title: 'Group: name',
+      value: '',
+      ok: 'Group',
+      onOk: (name) => session.setWaves((ws) => groupItems(ws, wis, name.trim() || 'Group'))
+    })
+
+  /** Right-click → Rename… on the header of a wave group. */
+  const renameGroupDialog = (id: string, name: string) =>
+    setPrompt({
+      title: 'Rename group',
+      value: name,
+      ok: 'Rename',
+      onOk: (v) => v.trim() && session.setWaves((ws) => renameGroup(ws, id, v.trim()))
+    })
+
+  // ---------- wave format file (wave.do) ----------
+  /** Replace the wave list by the one a format file describes; what the reading skipped goes to the Transcript. */
+  const applyWaveFormat = (path: string, text: string) => {
+    const { items, avisos } = fromWaveDo(text)
+    for (const a of avisos) log('warn', `${fileName(path)}: ${a}`)
+    const keys = sim.vcd?.signals.map(signalKey)
+    const list = keys ? matchKeyCase(items, keys) : items
+    session.setWaves(list)
+    const signals = list.flatMap((w) => (w.kind === 'group' ? w.items : [w])).filter((w) => w.kind === 'signal')
+    log('info', `Wave format loaded: ${path} (${signals.length} signal(s)).`)
+    if (keys) {
+      const known = new Set(keys)
+      const missing = signals.filter((w) => !known.has(w.key)).length
+      if (missing) log('warn', `${missing} signal(s) of ${fileName(path)} are not in the current simulation.`)
+    }
+    editor.setActive(WAVE_TAB)
+  }
+
+  /** File → Save Wave Format…: the dialog suggests `wave.do` in the project folder. */
+  const saveWaveFormat = async () => {
+    try {
+      const path = await api.saveTextDialog(project.dir ? `${project.dir}/wave.do` : 'wave.do', toWaveDo(session.waves))
+      if (path) log('info', `Wave format saved: ${path}`)
+    } catch (e) {
+      log('err', errorMessage(e))
+    }
+  }
+
+  /** File → Load Wave Format… */
+  const loadWaveFormat = async () => {
+    try {
+      const file = await api.openTextDialog(['do'])
+      if (file) applyWaveFormat(file.path, file.content)
+    } catch (e) {
+      log('err', errorMessage(e))
+    }
+  }
+
+  // ---------- wave image (PNG) ----------
+  /** File → Export Wave Image… and the Image button of the wave window: ask for the background. */
+  const exportImageDialog = () => {
+    if (!sim.vcd) return log('err', 'No waveform to export — run first.')
+    // a hidden wave window has no size to export, so it is shown before the image is composed
+    editor.setActive(WAVE_TAB)
+    setExportingImage(true)
+  }
+
+  /** Compose the image and save it where the user chooses; the dialog suggests `<top>-wave.png` in the project folder. */
+  const exportImage = async (background: ImageBackground) => {
+    try {
+      const png = waveImage.current?.(background)
+      if (!png) return log('err', 'No waveform to export — run first.')
+      const name = `${project.top ? `${project.top}-` : ''}wave.png`
+      const path = await api.savePngDialog(project.dir ? `${project.dir}/${name}` : name, png)
+      if (path) log('info', `Wave image saved: ${path}`)
+    } catch (e) {
+      log('err', errorMessage(e))
+    }
+  }
+
+  /** Run `work` on the absolute path of a file named in a Transcript command; a relative name is under the project folder. */
+  const withFile = async (name: string, work: (path: string) => Promise<void>) => {
+    const absolute = /^(\/|[A-Za-z]:[\\/])/.test(name)
+    if (!absolute && !project.dir) return log('err', `No project open: give the full path of ${name}.`)
+    try {
+      await work(absolute ? name : `${project.dir}/${name}`)
+    } catch (e) {
+      log('err', errorMessage(e))
+    }
+  }
+
   // ---------- Transcript commands ----------
   const execute = (c: Command) => {
     switch (c.kind) {
@@ -267,7 +380,18 @@ export default function App() {
         if (!sim.vcd) return log('err', 'No simulation data yet — run first.')
         const found = matchSignals(c.pattern, project.top, sim.vcd.signals)
         if (!found.length) return log('warn', `No signals match ${c.pattern}.`)
-        session.setWaves((ws) => addSignals(ws, found))
+        session.setWaves((ws) => addSignals(ws, found, { radix: c.radix, color: c.color }))
+        return editor.setActive(WAVE_TAB)
+      }
+      case 'add-divider':
+        session.setWaves((ws) => insertDivider(ws, c.label))
+        return editor.setActive(WAVE_TAB)
+      case 'add-group': {
+        if (!sim.vcd) return log('err', 'No simulation data yet — run first.')
+        const signals = sim.vcd.signals
+        const found = c.patterns.flatMap((p) => matchSignals(p, project.top, signals))
+        if (!found.length) return log('warn', `No signals match ${c.patterns.join(' ')}.`)
+        session.setWaves((ws) => addToGroup(ws, c.name, found))
         return editor.setActive(WAVE_TAB)
       }
       case 'radix':
@@ -280,6 +404,13 @@ export default function App() {
         return sim.noforce(c.names)
       case 'std':
         return sim.setStd(c.std)
+      case 'write-format':
+        return void withFile(c.path, async (path) => {
+          await api.writeFile(path, toWaveDo(session.waves))
+          log('info', `Wave format saved: ${path}`)
+        })
+      case 'do':
+        return void withFile(c.path, async (path) => applyWaveFormat(path, await api.readFile(path)))
     }
   }
 
@@ -302,7 +433,8 @@ export default function App() {
     'run-all': !hasProject || busy,
     break: !busy,
     restart: !hasProject,
-    'new-file': !hasProject
+    'new-file': !hasProject,
+    'export-wave-image': !sim.vcd
   }
   const isMenuItemDisabled = (item: MenuEntry) => 'action' in item && !!disabledActions[item.action]
 
@@ -318,7 +450,10 @@ export default function App() {
     'run-all': () => void sim.run('all'),
     restart: sim.restart,
     break: () => void sim.breakRun(),
-    'new-file': () => void newFile()
+    'new-file': () => void newFile(),
+    'save-wave-format': () => void saveWaveFormat(),
+    'load-wave-format': () => void loadWaveFormat(),
+    'export-wave-image': exportImageDialog
   }
   useEffect(() => api.onMenu((a) => handlers.current[a]?.()), [])
 
@@ -428,7 +563,16 @@ export default function App() {
               title={sim.vcdTitle}
               forced={new Set(session.forces.map((f) => `/${project.top}/${f.signal}`))}
               onForce={forceDialog}
-              onNoForce={(key) => runCommand(`noforce ${key.split('/').pop()}`)}            />
+              onNoForce={(key) => runCommand(`noforce ${key.split('/').pop()}`)}
+              onInsertDivider={insertDividerDialog}
+              onRenameDivider={renameDividerDialog}
+              onGroup={groupDialog}
+              onRenameGroup={renameGroupDialog}
+              cursors={session.cursors}
+              onCursorsChange={session.saveCursors}
+              onExportImage={exportImageDialog}
+              imageSource={waveImage}
+            />
           </div>
           {activeTab && (
             <div className="pane">
@@ -450,6 +594,7 @@ export default function App() {
       </section>
 
       {prompt && <PromptDialog prompt={prompt} onChange={setPrompt} onClose={() => setPrompt(null)} />}
+      {exportingImage && <ExportImageDialog onExport={(background) => void exportImage(background)} onClose={() => setExportingImage(false)} />}
 
       <StatusBar busy={sim.busy} diagnostics={sim.diagnostics} top={project.top} std={sim.std} ghdl={ghdl} />
     </div>

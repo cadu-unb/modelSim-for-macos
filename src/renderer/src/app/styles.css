@@ -163,13 +163,18 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .wave { display: flex; flex-direction: column; height: 100%; outline: none; background: #000; }
 .wave-toolbar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 12px; }
 .wave-toolbar .cur { font-family: var(--font-mono); }
-.wave-toolbar .c1 { color: #ffe14d; }
-.wave-toolbar .c2 { color: #4dd8ff; }
+.wave-toolbar .cur.active { color: #ffe14d; }
+.wave-search { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel2); border-bottom: 1px solid var(--border); font-size: 12px; }
+.wave-search button { height: 22px; padding: 0 8px; }
+.wave-search input, .wave-search select { height: 22px; font-family: var(--font-mono); }
+.wave-search input { width: 200px; }
+.wave-search .status { color: var(--warn); }
 .wave .empty { color: var(--dim); padding: 40px; text-align: center; }
 .wave-body { flex: 1; display: flex; min-height: 0; }
 .wave-grid { display: flex; flex-direction: column; background: #0c0c0c; flex-shrink: 0; }
 .wave-head { display: flex; height: 28px; flex-shrink: 0; background: #141414; border-bottom: 1px solid #222; font-size: 11px; color: var(--dim); }
 .wave-head > div { padding: 7px 8px; border-right: 1px solid #222; }
+.wave-head .value-head { box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wave-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .wave-scroll::-webkit-scrollbar { display: none; }
 .wave-names, .wave-values { flex-shrink: 0; }
@@ -184,10 +189,46 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .wave-name.missing .leaf { color: #777; text-decoration: line-through; }
 .wave-value { color: #ffe14d; justify-content: flex-end; }
 .wave-name.sel, .wave-value.sel { background: #1d3557; }
+/* spans the name and value columns: wider than its column, painted over the value cell beside it */
+.wave-divider {
+  position: relative; z-index: 1; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  padding: 0 8px; font-size: 11px; font-weight: 600; color: #c9d6c9; background: #1b211b;
+  border-top: 1px solid #2c362c; border-bottom: 1px solid #2c362c; white-space: nowrap; overflow: hidden; cursor: default;
+}
+.wave-divider .label { overflow: hidden; text-overflow: ellipsis; }
+.wave-divider.sel { background: #1d3557; }
+/* header of a group: spans both columns, as the divider does */
+.wave-group {
+  position: relative; z-index: 1; box-sizing: border-box; display: flex; align-items: center;
+  padding: 0 8px; font-size: 12px; font-weight: 600; color: #cfd8ff; background: #161c26;
+  border-bottom: 1px solid #263042; white-space: nowrap; overflow: hidden; cursor: default;
+}
+.wave-group .toggle { width: 14px; margin-right: 6px; flex-shrink: 0; text-align: center; cursor: pointer; user-select: none; }
+.wave-group .name { overflow: hidden; text-overflow: ellipsis; }
+.wave-group .count { margin-left: 6px; font-size: 11px; font-weight: 400; color: #6f7b8f; }
+.wave-group.sel { background: #1d3557; }
+/* rows of the items of a group are indented under its header */
+.wave-name.in-group { padding-left: 24px; }
+.wave-name.in-group.bit { padding-left: 42px; }
+/* the active row of a multiple selection: the one Force…, Enter and ←/→ act on */
+.wave-name.anchor, .wave-divider.anchor, .wave-group.anchor { box-shadow: inset 2px 0 0 var(--accent); }
 .wave-canvas-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .wave-canvas-col .ruler { display: block; flex-shrink: 0; cursor: crosshair; border-bottom: 1px solid #222; }
 .wave-area { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .wave-area canvas { position: absolute; top: 0; left: 0; cursor: crosshair; }
+/* cursor panel: a strip under the wave area that scrolls when the cursors do not fit */
+.wave-cursors { flex-shrink: 0; display: flex; max-height: 112px; background: #101010; border-top: 1px solid #222; font-size: 12px; }
+.cursor-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 8px; color: var(--dim); font-size: 11px; border-right: 1px solid #222; }
+.wave-cursors button { height: 20px; min-width: 20px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border-color: transparent; color: var(--dim); }
+.wave-cursors button:hover { color: var(--text); border-color: var(--border); }
+.cursor-rows { flex: 1; min-width: 0; overflow-y: auto; padding: 2px 0; }
+.cursor-row { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 8px; font-family: var(--font-mono); color: #4dd8ff; cursor: default; }
+.cursor-row.active { color: #ffe14d; background: #1a1a12; box-shadow: inset 2px 0 0 #ffe14d; }
+.cursor-row .name { width: 140px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cursor-row input.name { height: 18px; padding: 0 3px; font-family: var(--font-mono); font-size: 12px; }
+.cursor-row .time { width: 120px; flex-shrink: 0; text-align: right; }
+.cursor-row .lock.on { color: #ffb84d; }
+.cursor-delta { padding: 0 8px 0 156px; height: 16px; line-height: 16px; font-family: var(--font-mono); font-size: 11px; color: #c9d6c9; }
 
 .objects { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--border); font-size: 12px; }
 .objects-title { justify-content: space-between; }
@@ -205,12 +246,20 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .ctx-item:hover { background: var(--accent); color: white; }
 .ctx-item.on::before { content: '✓'; position: absolute; left: 8px; }
 .ctx-item.danger { color: #ff8080; }
+/* entry that opens a submenu beside it */
+.ctx-item.sub::after { content: '▸'; position: absolute; right: 8px; }
+.ctx-item.sub.open { background: var(--accent); color: white; }
+.ctx-sub { position: absolute; left: 100%; top: -5px; z-index: 101; background: #2b2d31; color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 0; min-width: 160px; box-shadow: 0 6px 24px rgba(0,0,0,.5); cursor: default; }
+.ctx-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 1px solid #000; vertical-align: -1px; }
 .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
 
 .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center; padding-top: 120px; z-index: 200; }
 .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; width: 380px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 .modal input { padding: 0 8px; font-size: 13px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* list of options of a modal, one per line (export image: background) */
+.modal-choices { display: flex; flex-direction: column; gap: 6px; }
+.modal-choices label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 
 .wave-name .forced {
   margin-left: 6px;

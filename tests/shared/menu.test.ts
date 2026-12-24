@@ -24,7 +24,10 @@ const ACTIONS: Record<MenuAction, true> = {
   'run-all': true,
   restart: true,
   break: true,
-  'new-file': true
+  'new-file': true,
+  'save-wave-format': true,
+  'load-wave-format': true,
+  'export-wave-image': true
 }
 
 describe('formatAccelerator', () => {

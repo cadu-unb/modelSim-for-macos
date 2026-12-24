@@ -66,9 +66,11 @@ export function snapToEdge(t: number, sig: VcdSignal | undefined, scale: number)
   return Math.round(best)
 }
 
-/** Next (dir = 1) or previous (dir = -1) edge of `sig` from time `t` ("Find next edge"). */
-export function edgeFrom(sig: VcdSignal, t: number, dir: 1 | -1): number | null {
-  const k = changeIndexAt(sig, t)
-  const c = dir === 1 ? sig.changes[k + 1] : sig.changes[sig.changes[k]?.t === t ? k - 1 : k]
-  return c ? c.t : null
+/**
+ * View that shows time `t` in an area `width` pixels wide: the same view when `t` is already
+ * inside it, otherwise one centred on `t` with the same zoom.
+ */
+export function revealTime(v: View, t: number, width: number): View {
+  if (t >= v.start && t <= v.start + width * v.scale) return v
+  return { scale: v.scale, start: Math.max(0, t - (width / 2) * v.scale) }
 }

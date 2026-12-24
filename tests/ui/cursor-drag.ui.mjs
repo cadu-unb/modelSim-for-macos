@@ -1,8 +1,8 @@
-/** After a run, dragging over the wave area moves cursor C1: its readout in the wave toolbar changes. */
+/** After a run, dragging over the wave area creates and moves the active cursor: its readout in the wave toolbar changes. */
 import { drag, script, waitFor } from './helpers.mjs'
 
 const CANVAS = '.wave-area canvas'
-const READOUT = `document.querySelector('.wave-toolbar .cur.c1').textContent`
+const READOUT = `document.querySelector('.wave-toolbar .cur.active').textContent`
 
 export default {
   name: 'cursor-drag',
@@ -17,6 +17,6 @@ export default {
   `),
   expect: (text) => {
     const r = JSON.parse(text)
-    return r.before !== r.middle && r.middle !== r.after && r.after !== 'C1: —'
+    return r.before !== r.middle && r.middle !== r.after && r.before === '—' && r.after.startsWith('Cursor 1: ')
   }
 }

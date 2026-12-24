@@ -80,7 +80,7 @@ O app procura o `ghdl` no `PATH`, em `/usr/bin`, `/usr/local/bin` e `~/.local/gh
 3. **Compile All** (Ctrl+B). Os erros aparecem no **Transcript**; clique na linha do erro para ir ao código.
 4. No seletor **Top**, escolha o testbench. O app sugere a entidade de topo, marcada com "(top)".
 5. Digite o tempo (ex.: `1 us`) e clique em **Run** (F9), ou **Run -All** (Shift+F9) se o testbench termina sozinho.
-6. Nas ondas: clique posiciona o cursor C1, Shift+clique o C2, e o Δ entre eles aparece no topo.
+6. Nas ondas: clique posiciona o cursor ativo, Shift+clique um segundo cursor, e a diferença entre eles aparece na faixa de cursores, abaixo da onda.
 
 A pasta [examples/counter](examples/counter) tem um contador com testbench para testar.
 
@@ -106,8 +106,13 @@ A pasta [examples/counter](examples/counter) tem um contador com testbench para 
 | `restart` | volta para 0 ns (mantém a onda e os forces) |
 | `break` | interrompe a simulação |
 | `add wave *`, `add wave /tb/uut/*` | adiciona sinais à onda |
+| `add wave -radix hex -color cyan /tb/uut/*` | adiciona os sinais já com a base e a cor indicadas (quem já estava na onda também muda). Cores: `green`, `yellow`, `cyan`, `magenta`, `orange`, `blue`, `red`, `white` |
+| `add wave -divider "Clock e reset"` | adiciona um divisor (linha com rótulo) à onda |
+| `add wave -group Controle clk rst` | reúne os sinais que casam com os padrões em um grupo que abre e fecha (cria o grupo ou acrescenta ao de mesmo nome) |
 | `delete wave *` | limpa a onda |
-| `radix bin` / `hex` / `unsigned` / `signed` | muda a base de todos os sinais |
+| `write format wave wave.do` | grava a lista da onda (sinais, divisores e grupos, com base, cor e altura) em um arquivo de formato do ModelSim; caminho relativo parte da pasta do projeto. No menu: **File → Save Wave Format…** |
+| `do wave.do` | carrega um arquivo de formato de onda (`.do`), substituindo a lista da onda; sinais que não existem na simulação atual ficam riscados. No menu: **File → Load Wave Format…** |
+| `radix bin` / `oct` / `hex` / `unsigned` / `signed` / `ascii` | muda a base de todos os sinais |
 | `force <sinal> <valor> ...` | força uma entrada do Top |
 | `force` | lista os forces ativos |
 | `noforce <sinal>` / `noforce *` | remove forces |

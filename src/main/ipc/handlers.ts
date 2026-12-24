@@ -58,6 +58,23 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
       if (action === 'copy-path') clipboard.writeText(path)
       return action
     },
+    saveTextDialog: async (defaultName, content) => {
+      const path = await dialogs.chooseTextFileToSave(win(), defaultName)
+      if (!path) return null
+      await writeFile(path, content, 'utf8')
+      return path
+    },
+    savePngDialog: async (defaultName, dataBase64) => {
+      // `defaultName` only fills the dialog: the file goes where the user chose there, nowhere else
+      const path = await dialogs.choosePngFileToSave(win(), defaultName)
+      if (!path) return null
+      await writeFile(path, Buffer.from(dataBase64, 'base64'))
+      return path
+    },
+    openTextDialog: async (extensions) => {
+      const path = await dialogs.chooseTextFile(win(), extensions)
+      return path ? { path, content: await readFile(path, 'utf8') } : null
+    },
 
     // --- project and files ---
     lastProject: () => lastProject(),
