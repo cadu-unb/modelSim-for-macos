@@ -87,6 +87,8 @@ export default function SignalList({ rows, layout, nameW, valueW, selected, anch
           const drag = {
             draggable: r.bit === null,
             onDragStart: () => void (dragFrom.current = i),
+            // a drag that ends elsewhere must not be taken for the origin of a later drop (e.g. of signals from the Objects panel)
+            onDragEnd: () => void (dragFrom.current = null),
             onDragOver: (e: React.DragEvent) => e.preventDefault(),
             onDrop: () => {
               if (dragFrom.current !== null) onMove(dragFrom.current, r.wi)

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { VcdData, VcdSignal } from '@shared/waveform/vcd'
 import { fitView, niceStep, revealTime, rulerStep, snapToEdge, zoomView } from '../../src/renderer/src/features/waveform/timeAxis'
 import { resizeColumns } from '../../src/renderer/src/features/waveform/useColumnWidths'
-import { buildScopes } from '../../src/renderer/src/features/waveform/scopes'
+import { buildScopes, currentScope, scopeKey, visibleScopes } from '../../src/renderer/src/features/waveform/scopes'
 import * as items from '../../src/renderer/src/features/waveform/waveItems'
 
 const sig = (scope: string[], name: string, width: number, changes: [number, string][]): VcdSignal => ({
@@ -41,6 +41,26 @@ describe('wave items', () => {
     expect(list).toEqual([item('/tb/clk'), item('/tb/uut/q')])
     expect(items.moveItem(list, 1, 0)).toEqual([item('/tb/uut/q'), item('/tb/clk')])
     expect(items.removeItem(list, 0)).toEqual([item('/tb/uut/q')])
+  })
+  it('inserts signals at a given position without duplicating the ones already listed', () => {
+    const list = [item('/tb/clk'), item('/tb/uut/q')]
+    // before item 1; clk is already there and stays where it is
+    expect(items.insertSignals(list, [a, clk], 1)).toEqual([item('/tb/clk'), item('/tb/a'), item('/tb/uut/q')])
+    expect(items.insertSignals(list, [a], 0)).toEqual([item('/tb/a'), item('/tb/clk'), item('/tb/uut/q')])
+    // no position, or one past the list: at the end
+    expect(items.insertSignals(list, [a])).toEqual([...list, item('/tb/a')])
+    expect(items.insertSignals(list, [a, a], 9)).toEqual([...list, item('/tb/a')])
+    // nothing new: the same list
+    expect(items.insertSignals(list, [clk, q], 0)).toBe(list)
+    // on an item of a group, they go into the group
+    const group: items.GroupItem = { kind: 'group', id: 'g1', name: 'G', collapsed: false, items: [item('/tb/clk')] }
+    expect(items.insertSignals([group], [a, q], 1)).toEqual([{ ...group, items: [item('/tb/a'), item('/tb/uut/q'), item('/tb/clk')] }])
+    expect(items.insertSignals([group], [a], 0)).toEqual([item('/tb/a'), group])
+  })
+  it('formats the value of a signal at a time', () => {
+    expect(items.signalValueText(a, 'bin', 25)).toBe('01')
+    expect(items.signalValueText(a, 'unsigned', 35)).toBe('2')
+    expect(items.signalValueText(q, 'bin', 3)).toBe('U')
   })
   it('builds a row without signal for a divider', () => {
     const rows = items.buildRows([divider, item('/tb/clk')], items.indexSignals(data))
@@ -241,6 +261,19 @@ describe('wave items', () => {
   })
   it('builds the instance tree', () => {
     expect(buildScopes(data).map((s) => s.path.join('/'))).toEqual(['tb', 'tb/uut'])
+  })
+  it('picks the current instance and hides what is under a closed one', () => {
+    const scopes = buildScopes(data)
+    const keys = (list: typeof scopes) => list.map((s) => scopeKey(s.path))
+    expect(scopeKey(currentScope(scopes, 'tb/uut')!.path)).toBe('tb/uut')
+    // no choice yet, or the key of a previous simulation: the first instance
+    expect(scopeKey(currentScope(scopes, '')!.path)).toBe('tb')
+    expect(scopeKey(currentScope(scopes, 'other/x')!.path)).toBe('tb')
+    expect(currentScope([], '')).toBeUndefined()
+    expect(keys(visibleScopes(scopes, new Set()))).toEqual(['tb', 'tb/uut'])
+    expect(keys(visibleScopes(scopes, new Set(['tb'])))).toEqual(['tb'])
+    // closing a leaf hides nothing
+    expect(keys(visibleScopes(scopes, new Set(['tb/uut'])))).toEqual(['tb', 'tb/uut'])
   })
 })
 

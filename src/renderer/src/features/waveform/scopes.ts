@@ -1,4 +1,4 @@
-/** Instance tree of a waveform, for the Objects panel. */
+/** Instance tree of a waveform, for the sim tab of the side panel and the Objects panel. */
 import type { VcdData, VcdSignal } from '@shared/waveform/vcd'
 
 export interface Scope {
@@ -22,4 +22,17 @@ export function buildScopes(data: VcdData): Scope[] {
   return [...m.values()]
     .filter((sc) => data.signals.some((s) => scopeKey(s.scope).startsWith(scopeKey(sc.path))))
     .sort((a, b) => scopeKey(a.path).localeCompare(scopeKey(b.path)))
+}
+
+/**
+ * Find the current instance: the scope whose key is `instance`, or the first one when no scope
+ * has that key (nothing chosen yet, or the key belongs to a previous simulation).
+ */
+export function currentScope(scopes: Scope[], instance: string): Scope | undefined {
+  return scopes.find((s) => scopeKey(s.path) === instance) ?? scopes[0]
+}
+
+/** Drop the scopes under a closed instance; `collapsed` holds the keys of the closed ones. */
+export function visibleScopes(scopes: Scope[], collapsed: Set<string>): Scope[] {
+  return scopes.filter((sc) => !sc.path.some((_, depth) => depth > 0 && collapsed.has(scopeKey(sc.path.slice(0, depth)))))
 }

@@ -17,6 +17,8 @@ export const MAX_VCD_BYTES = 200e6
 /**
  * Simulate from 0 up to `stopFs` femtoseconds, or until the testbench stops by itself ('all').
  * With `forceWrapperSrc` the generated force testbench is analysed and simulated instead of `top`.
+ * `arch` names the architecture of `top` to elaborate (absent: the one GHDL takes by default, the
+ * last analysed); the executable and the VCD are then `<top>-<arch>.sim` and `<top>-<arch>.vcd`.
  * Analysis and elaboration are skipped when the executable of the same elaboration is still there.
  * With time measurement on (PERF_ENV), a `perf:` line with the duration of each step follows a
  * run that reached the simulator.
@@ -27,7 +29,8 @@ export async function simulate(
   stopFs: number | 'all',
   std: Std,
   log: LogFn,
-  forceWrapperSrc?: string
+  forceWrapperSrc?: string,
+  arch?: string
 ): Promise<SimulateResult & { exitCode?: number | null }> {
   const ghdl = findGhdl()
   if (!ghdl) {
@@ -39,9 +42,10 @@ export async function simulate(
     log('err', '** Error: work library is empty — compile the project first.')
     return { ok: false }
   }
-  const exe = join(wd, `${top}.sim`)
-  const vcdPath = join(wd, `${top}.vcd`)
-  log('cmd', `vsim work.${top}`)
+  const base = arch ? `${top}-${arch}` : top
+  const exe = join(wd, `${base}.sim`)
+  const vcdPath = join(wd, `${base}.vcd`)
+  log('cmd', `vsim work.${top}${arch ? `(${arch})` : ''}`)
 
   // durations of the steps, for the `perf:` line; nothing is recorded with measurement off
   const perf = process.env[PERF_ENV] === '1'
@@ -55,7 +59,7 @@ export async function simulate(
   }
 
   const unit = forceWrapperSrc ? FORCE_TB : top
-  const key = elaborationKey(wd, unit, forceWrapperSrc)
+  const key = elaborationKey(wd, unit, forceWrapperSrc, arch)
   // the executable of the last elaboration is still valid when neither the compiled library nor
   // the force testbench changed; GHDL cannot resume a run, so only the run itself is repeated
   if (!isElaborated(wd, key) || !existsSync(exe)) {
@@ -71,7 +75,9 @@ export async function simulate(
         return { ok: false }
       }
     }
-    const e = await run(ghdl, ['-e', ...stdArgs(std, wd), '-o', exe, unit], projectDir, log)
+    // with forces the architecture is named inside the generated testbench, which is the unit elaborated
+    const archArg = arch && !forceWrapperSrc ? [arch] : []
+    const e = await run(ghdl, ['-e', ...stdArgs(std, wd), '-o', exe, unit, ...archArg], projectDir, log)
     endStep('elaborate')
     if (e.code !== 0) {
       log('err', `** Error: elaboration of ${top} failed.`)

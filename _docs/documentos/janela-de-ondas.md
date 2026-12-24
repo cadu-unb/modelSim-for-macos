@@ -60,6 +60,8 @@ do wave.do
 
 O arquivo usa a sintaxe do ModelSim e fica na pasta do projeto. Guarda sinais, bases, cores, alturas, divisores e grupos. Também há `File → Save Wave Format…` e `File → Load Wave Format…`.
 
+`do wave.do` **acrescenta** os sinais do arquivo à lista atual; `File → Load Wave Format…` **substitui** a lista. Para trocar a lista pelo Transcript, rode `delete wave *` antes do `do wave.do`.
+
 Não são guardados no arquivo: cursores, zoom, grupo fechado e vetor expandido. Esses ficam só na sessão do projeto, que o app salva sozinho.
 
 ### Exportar como imagem

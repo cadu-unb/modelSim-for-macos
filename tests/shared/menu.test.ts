@@ -19,7 +19,10 @@ const ACTIONS: Record<MenuAction, true> = {
   'open-file': true,
   'open-vcd': true,
   save: true,
-  compile: true,
+  'compile-selected': true,
+  'compile-out-of-date': true,
+  'compile-all': true,
+  'start-simulation': true,
   run: true,
   'run-all': true,
   restart: true,
@@ -103,7 +106,8 @@ describe('MENU', () => {
 
 describe('entryToRun', () => {
   it('gives the entry of a first key press', () => {
-    expect(entryToRun(key('b', { ctrlKey: true }), 'linux')).toMatchObject({ action: 'compile' })
+    expect(entryToRun(key('b', { ctrlKey: true }), 'linux')).toMatchObject({ action: 'compile-out-of-date' })
+    expect(entryToRun(key('b', { ctrlKey: true, shiftKey: true }), 'linux')).toMatchObject({ action: 'compile-all' })
     expect(entryToRun(key('w', { ctrlKey: true }), 'linux')).toMatchObject({ command: 'close' })
     expect(entryToRun(key('F9', { shiftKey: true }), 'linux')).toMatchObject({ action: 'run-all' })
   })
@@ -116,7 +120,7 @@ describe('entryToRun', () => {
   it('gives nothing while the key is held down, though the key still belongs to an entry', () => {
     const held = key('b', { ctrlKey: true, repeat: true })
     expect(entryToRun(held, 'linux')).toBeUndefined()
-    expect(entryForKey(held, 'linux')).toMatchObject({ action: 'compile' })
+    expect(entryForKey(held, 'linux')).toMatchObject({ action: 'compile-out-of-date' })
     for (const m of MENU)
       for (const i of m.items)
         if (!('separator' in i) && i.accelerator) {

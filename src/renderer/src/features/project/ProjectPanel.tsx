@@ -2,7 +2,8 @@
 import type { ProjectFile } from '@shared/project'
 import { PlusIcon, RefreshIcon } from '../../ui/icons'
 
-export type FileStatus = 'ok' | 'error' | 'warning' | 'none'
+/** Compile status of a file: `stale` = changed since it was compiled; `none` = not compiled. */
+export type FileStatus = 'ok' | 'error' | 'warning' | 'stale' | 'none'
 
 interface Props {
   dir: string | null
@@ -19,7 +20,8 @@ interface Props {
   onRefresh: () => void
 }
 
-const ICON: Record<FileStatus, string> = { ok: '✓', error: '✗', warning: '!', none: '?' }
+/** Mark shown for each compile status, here and in the Library tab. */
+export const STATUS_ICON: Record<FileStatus, string> = { ok: '✓', error: '✗', warning: '!', stale: '?', none: '?' }
 const GROUPS: { kind: ProjectFile['kind']; label: string }[] = [
   { kind: 'package', label: 'Packages' },
   { kind: 'design', label: 'Design' },
@@ -74,7 +76,7 @@ export default function ProjectPanel({ dir, files, status, active, dirty, onOpen
                     {f.rel}
                     {dirty.has(f.path) ? ' •' : ''}
                   </span>
-                  <span className={'st ' + st}>{ICON[st]}</span>
+                  <span className={'st ' + st}>{STATUS_ICON[st]}</span>
                 </div>
               )
             })}

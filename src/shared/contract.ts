@@ -18,7 +18,10 @@ export type MenuAction =
   | 'open-file'
   | 'open-vcd'
   | 'save'
-  | 'compile'
+  | 'compile-selected'
+  | 'compile-out-of-date'
+  | 'compile-all'
+  | 'start-simulation'
   | 'run'
   | 'run-all'
   | 'restart'
@@ -29,7 +32,14 @@ export type MenuAction =
   | 'export-wave-image'
 
 /** Items of the right-click menu of a project file. */
-export type FileAction = 'open' | 'rename' | 'duplicate' | 'reveal' | 'copy-path' | 'set-top' | 'trash'
+export type FileAction = 'open' | 'compile' | 'rename' | 'duplicate' | 'reveal' | 'copy-path' | 'set-top' | 'trash'
+
+/**
+ * Which files a compilation analyses: `all` wipes the work library and analyses every file;
+ * `selected` analyses only the files given; `out-of-date` analyses the first file changed since
+ * its last analysis and every file after it in compile order.
+ */
+export type CompileMode = 'all' | 'selected' | 'out-of-date'
 
 /** Window controls and view commands the interface's title bar and menus can request. */
 export type AppCommand =
@@ -60,6 +70,8 @@ export interface CompileResult {
   diagnostics: Diagnostic[]
   /** files that did not compile */
   failed: string[]
+  /** files analysed in this compilation (the ones that failed included), in compile order */
+  compiled: string[]
 }
 
 export interface SimulateResult {
@@ -67,6 +79,14 @@ export interface SimulateResult {
   vcdPath?: string
   /** true when the run used the generated force testbench */
   forced?: boolean
+}
+
+/** One design unit of a compiled library, as GHDL lists it (`ghdl --dir`). Names in lower case. */
+export interface LibraryUnit {
+  kind: 'entity' | 'architecture' | 'package' | 'package body' | 'configuration'
+  name: string
+  /** the entity an architecture (or a configuration) belongs to */
+  of?: string
 }
 
 export interface GhdlStatus {
@@ -113,8 +133,19 @@ export interface Api {
   trashFile(path: string): Promise<boolean>
   // --- GHDL ---
   ghdlStatus(): Promise<GhdlStatus>
-  compile(dir: string, files: string[], std: Std): Promise<CompileResult>
-  simulate(dir: string, top: string, stopFs: number | 'all', std: Std, forces?: ForceCmd[]): Promise<SimulateResult>
+  /**
+   * Compile `files` (absolute paths) of the project `dir`. `mode` defaults to `'all'`; with
+   * `'out-of-date'`, `files` must be every file of the project.
+   */
+  compile(dir: string, files: string[], std: Std, mode?: CompileMode): Promise<CompileResult>
+  /**
+   * Simulate the entity `top` of the project `dir` from 0 up to `stopFs` femtoseconds, or until the
+   * testbench stops (`'all'`). `arch` names the architecture to elaborate; without it GHDL takes
+   * the one analysed last.
+   */
+  simulate(dir: string, top: string, stopFs: number | 'all', std: Std, forces?: ForceCmd[], arch?: string): Promise<SimulateResult>
+  /** List the design units compiled in the `work` library of the project `dir`; empty when nothing was compiled. */
+  listLibrary(dir: string, std: Std): Promise<LibraryUnit[]>
   stop(): Promise<boolean>
   // --- window ---
   windowInfo(): Promise<WindowInfo>
@@ -157,6 +188,7 @@ const METHODS: Record<InvokeMethod, true> = {
   ghdlStatus: true,
   compile: true,
   simulate: true,
+  listLibrary: true,
   stop: true,
   windowInfo: true,
   appCommand: true

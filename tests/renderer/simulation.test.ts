@@ -106,4 +106,13 @@ describe('session file', () => {
     const mixed = [s.cursors[0], { id: 'c2', name: 'no time', locked: false }, { ...s.cursors[1], id: 'c1' }, 7, null]
     expect(parseSession(JSON.stringify({ v: 3, waves: [], forces: [], cursors: mixed })).cursors).toEqual([s.cursors[0]])
   })
+  it('round-trips the architecture and the default time unit, and ignores invalid ones', () => {
+    const s = { waves: [], forces: [], cursors: [], arch: 'rtl', timeUnit: 'us' as const }
+    expect(parseSession(serializeSession(s))).toEqual(s)
+    // a session written before these fields existed has neither
+    const old = parseSession(JSON.stringify({ v: 3, waves: [], forces: [], cursors: [] }))
+    expect('arch' in old || 'timeUnit' in old).toBe(false)
+    const bad = parseSession(JSON.stringify({ v: 3, waves: [], forces: [], cursors: [], arch: 7, timeUnit: 'xyz' }))
+    expect('arch' in bad || 'timeUnit' in bad).toBe(false)
+  })
 })

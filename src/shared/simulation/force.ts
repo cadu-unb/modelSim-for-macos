@@ -1,4 +1,4 @@
-import { parseTime, formatTime } from '../waveform/time'
+import { DEFAULT_TIME_UNIT, parseTime, formatTime, type TimeUnit } from '../waveform/time'
 import type { VcdData } from '../waveform/vcd'
 
 /**
@@ -20,21 +20,19 @@ export interface ForceCmd {
   repeat?: number
 }
 
-const DEFAULT_UNIT = 'ns'
-
-/** Parse a time token list like ["50", "ns"] / ["50ns"] / ["50"] (default ns). */
-function takeTime(tokens: string[]): number | null {
-  const s = tokens.join(' ')
-  const withUnit = /[a-z]\s*$/i.test(s) ? s : `${s} ${DEFAULT_UNIT}`
-  return parseTime(withUnit)
-}
-
 /**
  * Parse the arguments of `force` (everything after the command name):
  *   force [-freeze|-deposit|-drive] <signal> <value> [<time>][, <value> <time>]... [-repeat|-r <period>]
- * `{50 ns}` braces are accepted. Returns an error message string when invalid.
+ * `{50 ns}` braces are accepted. A time without unit is in `defaultUnit`. Returns an error message
+ * string when invalid.
  */
-export function parseForce(args: string, now: number): ForceCmd | string {
+export function parseForce(args: string, now: number, defaultUnit: TimeUnit = DEFAULT_TIME_UNIT): ForceCmd | string {
+  /** Parse a time token list like ["50", "ns"] / ["50ns"] / ["50"] (in `defaultUnit`). */
+  const takeTime = (tokens: string[]): number | null => {
+    const s = tokens.join(' ')
+    const withUnit = /[a-z]\s*$/i.test(s) ? s : `${s} ${defaultUnit}`
+    return parseTime(withUnit)
+  }
   let s = args.replace(/[{}]/g, ' ').trim()
   let repeat: number | undefined
   const rep = s.match(/\s-(?:repeat|r)\s+(.+?)(?=\s-\w|$)/i)

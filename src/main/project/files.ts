@@ -41,9 +41,20 @@ function readOrNull(path: string): string | null {
   }
 }
 
+/** Modification time of `path` in ms; 0 when the file cannot be read. */
+function mtimeOrZero(path: string): number {
+  try {
+    return statSync(path).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+/** List the VHDL files of the project folder `dir`, classified and with their modification time. */
 export function listProject(dir: string): ProjectFile[] {
   const paths = listVhdl(dir).sort()
-  return classifyFiles(paths.map((path) => ({ path, rel: relative(dir, path), text: readOrNull(path) })))
+  const files = classifyFiles(paths.map((path) => ({ path, rel: relative(dir, path), text: readOrNull(path) })))
+  return files.map((f) => ({ ...f, mtimeMs: mtimeOrZero(f.path) }))
 }
 
 /** Source text of the file that declares `entity` (used to generate the force testbench). */

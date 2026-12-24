@@ -155,9 +155,10 @@ const fsTime = (fs: number) => `${Math.round(fs)} fs`
 
 /**
  * VHDL source of a testbench that instantiates `top` and drives the forced inputs.
+ * With `arch`, that architecture of `top` is instantiated; without it, the one GHDL takes by default.
  * Throws Error with a user-facing message for unknown signals / bad values.
  */
-export function forceWrapper(src: string, top: string, forces: ForceCmd[]): string {
+export function forceWrapper(src: string, top: string, forces: ForceCmd[], arch?: string): string {
   const ent = parseEntity(src, top)
   if (!ent) throw new Error(`entity ${top} not found`)
   const consts: Record<string, number> = {}
@@ -221,7 +222,7 @@ export function forceWrapper(src: string, top: string, forces: ForceCmd[]): stri
     ...generics,
     ...signals,
     'begin',
-    `  ${FORCE_DUT}: entity work.${top}`,
+    `  ${FORCE_DUT}: entity work.${top}${arch ? `(${arch})` : ''}`,
     `    port map (${ent.ports.map((p) => `${p.name} => ${p.name}`).join(', ')});`,
     '',
     ...procs,

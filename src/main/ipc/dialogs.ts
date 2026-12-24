@@ -101,6 +101,7 @@ export function fileMenu(win: BrowserWindow, topEntity: string | null): Promise<
     const item = (label: string, action: FileAction): Electron.MenuItemConstructorOptions => ({ label, click: () => (chosen = action) })
     const tpl: Electron.MenuItemConstructorOptions[] = [
       item('Open', 'open'),
+      item('Compile', 'compile'),
       ...(topEntity ? [item(`Set "${topEntity}" as Top`, 'set-top')] : []),
       { type: 'separator' },
       item('Rename…', 'rename'),

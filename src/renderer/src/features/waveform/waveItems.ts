@@ -309,9 +309,17 @@ export function rowName(row: Row): string {
  */
 export function rowValueText(row: Row, t: number | null): string {
   if (row.kind !== 'signal' || !row.sig || t === null) return ''
-  const v = valueAt(row.sig, t)
+  return signalValueText(row.sig, row.radix, t)
+}
+
+/**
+ * Value of a signal at time `t` (VCD units): a bus in `radix`, a single bit or a real as it is.
+ * Empty before its first value.
+ */
+export function signalValueText(sig: VcdSignal, radix: Radix, t: number): string {
+  const v = valueAt(sig, t)
   if (v === undefined) return ''
-  return row.sig.width === 1 || row.sig.kind === 'real' ? v.toUpperCase() : formatValue(v, row.radix)
+  return sig.width === 1 || sig.kind === 'real' ? v.toUpperCase() : formatValue(v, radix)
 }
 
 /**
@@ -359,6 +367,24 @@ export function addSignals(items: WaveItem[], sigs: VcdSignal[], style: SignalSt
   return mapLeaves(next, (w) => (w.kind === 'signal' && keys.has(w.key) ? withStyle(w, style) : w))
 }
 
+/**
+ * Insert the signals that are not in the list yet, in the order given, before item `at` and in the
+ * level that item is in (inside its group, or beside a group header); without `at`, or when there
+ * is no such item, at the end of the list. Signals already in the list stay where they are.
+ */
+export function insertSignals(items: WaveItem[], sigs: VcdSignal[], at?: number): WaveItem[] {
+  const have = new Set(flatten(items).flatMap((e) => (e.item.kind === 'signal' ? [e.item.key] : [])))
+  const add: SignalItem[] = []
+  for (const s of sigs) {
+    if (have.has(signalKey(s))) continue
+    have.add(signalKey(s))
+    add.push(newItem(s))
+  }
+  if (!add.length) return items
+  const target = at === undefined ? undefined : itemAt(items, at)
+  return target ? rebuild(items, new Set(), { before: target }, add) : [...items, ...add]
+}
+
 /** Signals matching a ModelSim pattern: `*`, `clk`, `/tb/uut/*` (relative patterns are under /top/). */
 export function matchSignals(pattern: string, top: string, signals: VcdSignal[]): VcdSignal[] {
   const full = pattern.startsWith('/') ? pattern : `/${top}/${pattern}`
@@ -378,6 +404,13 @@ export function matchSignals(pattern: string, top: string, signals: VcdSignal[])
 export function insertDivider(items: WaveItem[], label: string, at?: number): WaveItem[] {
   const target = at === undefined ? undefined : itemAt(items, at)
   return target ? rebuild(items, new Set(), { before: target }, [newDivider(label)]) : [...items, newDivider(label)]
+}
+
+/** Append a new divider to the first group called `name`, created at the end of the list when there is none (`add wave -group <name> -divider <label>`). */
+export function addDividerToGroup(items: WaveItem[], name: string, label: string): WaveItem[] {
+  const group = items.find((w): w is GroupItem => w.kind === 'group' && w.name === name)
+  if (!group) return [...items, newGroup(name, [newDivider(label)])]
+  return items.map((w) => (w === group ? { ...group, items: [...group.items, newDivider(label)] } : w))
 }
 
 /** Change the label of the divider with this `id`. */

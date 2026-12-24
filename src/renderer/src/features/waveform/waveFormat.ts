@@ -96,7 +96,7 @@ export function toWaveDo(items: WaveItem[]): string {
  * balanced), one in quotes has its backslash escapes undone, any other ends at the next blank.
  * Throws when a brace or a quote is left open.
  */
-function splitWords(line: string): string[] {
+export function splitWords(line: string): string[] {
   const words: string[] = []
   let i = 0
   while (i < line.length) {

@@ -20,9 +20,14 @@ interface Props {
   onOpenFile: () => void
   onNewFile: () => void
   onSave: () => void
+  /** compile what changed since the last compilation */
   onCompile: () => void
+  /** compile every file from scratch */
+  onCompileAll: () => void
   onStd: (s: Std) => void
   onTop: (name: string) => void
+  /** open the Start Simulation dialog */
+  onStartSimulation: () => void
   onRunLength: (v: string) => void
   onRun: () => void
   onRunAll: () => void
@@ -33,7 +38,7 @@ interface Props {
 
 /** Render the toolbar; a button's tooltip ends with the shortcut of its menu action, written the way the platform shows it. */
 export default function Toolbar(p: Props) {
-  /** `text` followed by the shortcut that MENU gives to `action`, e.g. `Compile all (Ctrl+B)`. */
+  /** `text` followed by the shortcut that MENU gives to `action`, e.g. `Save (Ctrl+S)`. */
   const tip = (text: string, action: MenuAction) => {
     const accel = MENU.flatMap((m) => m.items).find((it): it is MenuEntry => 'action' in it && it.action === action)?.accelerator
     return accel && p.platform ? `${text} (${formatAccelerator(accel, p.platform)})` : text
@@ -45,7 +50,8 @@ export default function Toolbar(p: Props) {
       <button onClick={p.onNewFile} disabled={!p.hasProject} title={tip('New VHDL file', 'new-file')}><FileNewIcon /> New</button>
       <button onClick={p.onSave} disabled={!p.canSave} title={tip('Save', 'save')}><SaveIcon /> Save</button>
       <span className="sep" />
-      <button onClick={p.onCompile} disabled={!p.hasProject || p.busy} title={tip('Compile all', 'compile')}><CompileIcon /> Compile All</button>
+      <button onClick={p.onCompile} disabled={!p.hasProject || p.busy} title={tip('Compile the files changed since the last compilation', 'compile-out-of-date')}><CompileIcon /> Compile</button>
+      <button onClick={p.onCompileAll} disabled={!p.hasProject || p.busy} title={tip('Compile all files from scratch', 'compile-all')}>Compile All</button>
       <select value={p.std} onChange={(e) => p.onStd(e.target.value as Std)} title="VHDL standard">
         <option value="08">VHDL-2008</option>
         <option value="93c">VHDL-93</option>
@@ -61,6 +67,7 @@ export default function Toolbar(p: Props) {
           </option>
         ))}
       </select>
+      <button onClick={p.onStartSimulation} disabled={!p.hasProject || p.busy} title={tip('Start Simulation: choose the design unit, its architecture and the default time unit', 'start-simulation')}>Simulate…</button>
       <input className="runlen" value={p.runLength} onChange={(e) => p.onRunLength(e.target.value)} title="Run length" onKeyDown={(e) => e.key === 'Enter' && p.onRun()} />
       <button onClick={p.onRun} disabled={!p.hasProject || p.busy} title={tip('Run', 'run')}><RunIcon /> Run</button>
       <button onClick={p.onRunAll} disabled={!p.hasProject || p.busy} title={tip('Run -All', 'run-all')}><RunAllIcon /> Run -All</button>

@@ -2,10 +2,11 @@
  * Compile → simulate → load waveform. Owns the simulation state (time, busy flag, last VCD,
  * diagnostics) and the force commands; talks to GHDL through the api service.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CompileMode } from '@shared/contract'
 import type { EntityInfo, Diagnostic, ProjectFile, Std } from '@shared/project'
 import { addForce, describeForce, parseForce, removeForces, unwrapForcedVcd, type ForceCmd } from '@shared/simulation/force'
-import { formatTime, parseTime } from '@shared/waveform/time'
+import { formatTime, parseTime, type TimeUnit } from '@shared/waveform/time'
 import type { VcdData } from '@shared/waveform/vcd'
 import { api, errorMessage } from '../../services/api'
 import { formatMs, lastMs, mark, perfEnabled, perfLog, startPerf, timeAsync } from '../../services/perf'
@@ -18,10 +19,21 @@ import { forceError, RUN_ALL_WITH_REPEAT, undrivenWarnings } from './checks'
 /** status bar text while a VCD is read and parsed */
 const LOADING_WAVEFORM = 'Loading waveform…'
 
+/** Outcome of the last compilation of one file. */
+interface CompiledFile {
+  result: 'ok' | 'warning' | 'error'
+  /** modification time the file had when it was compiled; another value in the file list means it changed since */
+  mtimeMs: number | undefined
+}
+
 export interface SimulationDeps {
   log: Log
   dir: string | null
   top: string
+  /** architecture of `top` to simulate; absent = the one GHDL takes by default */
+  arch: string | undefined
+  /** unit of a time typed without one (run length, `force` times) */
+  timeUnit: TimeUnit
   topEntity: EntityInfo | undefined
   entities: EntityInfo[]
   files: ProjectFile[]
@@ -42,7 +54,8 @@ export function useSimulation(d: SimulationDeps) {
   const [std, setStdState] = useState<Std>('08')
   const [compiledOk, setCompiledOk] = useState(false)
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([])
-  const [status, setStatus] = useState<Record<string, FileStatus>>({})
+  /** last compilation of each file, by path; a file not in the map was not compiled */
+  const [compiled, setCompiled] = useState<Record<string, CompiledFile>>({})
   const [runLength, setRunLength] = useState('100 ns')
   const [simTime, setSimTime] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
@@ -59,6 +72,23 @@ export function useSimulation(d: SimulationDeps) {
 
   useEffect(() => void startPerf(log), [log])
 
+  /**
+   * Compile status of each compiled file, by path. `stale` is not stored: a file is stale while
+   * its modification time in the file list differs from the one it was compiled with, which
+   * covers a save in the editor and a change made outside the app (seen on the next refresh).
+   */
+  const status = useMemo(() => {
+    const st: Record<string, FileStatus> = {}
+    for (const f of d.files) {
+      const c = compiled[f.path]
+      if (c) st[f.path] = f.mtimeMs !== c.mtimeMs ? 'stale' : c.result
+    }
+    return st
+  }, [compiled, d.files])
+  const hasStale = Object.values(status).includes('stale')
+  /** the work library does not match the saved sources: nothing compiled yet, a failed compilation or a file changed since */
+  const needsCompile = !compiledOk || hasStale
+
   /** Sources changed: the next run recompiles. */
   const invalidate = () => setCompiledOk(false)
 
@@ -71,7 +101,7 @@ export function useSimulation(d: SimulationDeps) {
   const reset = () => {
     cancelLoad()
     setDiagnostics([])
-    setStatus({})
+    setCompiled({})
     setCompiledOk(false)
     setSimTime(0)
     setVcd(null)
@@ -88,7 +118,7 @@ export function useSimulation(d: SimulationDeps) {
 
   /** A file was renamed or deleted. */
   const forgetFile = (path: string) => {
-    setStatus((s) => {
+    setCompiled((s) => {
       const n = { ...s }
       delete n[path]
       return n
@@ -98,25 +128,38 @@ export function useSimulation(d: SimulationDeps) {
   }
 
   // ---------- compile ----------
-  const compile = async (): Promise<boolean> => {
+  /**
+   * Save the editors and compile: every file (`all`), the files changed since their last
+   * compilation and the ones after them (`out-of-date`), or only the project file whose absolute
+   * path is `selected` (`selected`). Returns whether everything analysed compiled.
+   */
+  const compile = async (mode: CompileMode, selected?: string): Promise<boolean> => {
     if (!d.dir || busy) return false
     if (await d.saveEditors()) invalidate()
     const list = (await d.refreshFiles()) ?? d.files
-    if (!list.length) {
-      log('err', 'No VHDL files to compile.')
+    const targets = mode === 'selected' ? list.filter((f) => f.path === selected) : list
+    if (!targets.length) {
+      log('err', mode === 'selected' ? `** Error: ${selected ?? 'the selected file'} is not a VHDL file of this project.` : 'No VHDL files to compile.')
       return false
     }
     setBusy('Compiling…')
     try {
-      const r = await api.compile(d.dir, list.map((f) => f.path), std)
-      setDiagnostics(r.diagnostics)
-      const st: Record<string, FileStatus> = {}
-      for (const f of list) {
-        const ds = r.diagnostics.filter((x) => x.file === f.path)
-        st[f.path] = r.failed.includes(f.path) ? 'error' : ds.some((x) => x.severity === 'warning') ? 'warning' : 'ok'
-      }
-      setStatus(st)
-      setCompiledOk(r.ok)
+      const r = await api.compile(d.dir, targets.map((f) => f.path), std, mode)
+      const analysed = new Set(r.compiled)
+      // files left out of this compilation keep what their last one reported
+      setDiagnostics((ds) => (mode === 'all' ? r.diagnostics : [...ds.filter((x) => !analysed.has(x.file)), ...r.diagnostics]))
+      setCompiled((prev) => {
+        const next = mode === 'all' ? {} : { ...prev }
+        for (const f of list) {
+          if (!analysed.has(f.path)) continue
+          const ds = r.diagnostics.filter((x) => x.file === f.path)
+          const result = r.failed.includes(f.path) ? 'error' : ds.some((x) => x.severity === 'warning') ? 'warning' : 'ok'
+          next[f.path] = { result, mtimeMs: f.mtimeMs }
+        }
+        return next
+      })
+      // one selected file says nothing about the rest of the project: the next run checks again
+      setCompiledOk(mode !== 'selected' && r.ok)
       const firstErr = r.diagnostics.find((x) => x.severity === 'error')
       if (firstErr) d.openAt(firstErr.file, firstErr.line, firstErr.col)
       return r.ok
@@ -173,17 +216,17 @@ export function useSimulation(d: SimulationDeps) {
   /** `run` (step: by `lengthFs` or the toolbar run length) or `run -all`. */
   const run = async (mode: 'step' | 'all', lengthFs?: number) => {
     if (!d.dir || busy) return
-    const { top, forces } = { top: d.top, forces: session.forces }
+    const { top, arch, forces } = { top: d.top, arch: d.arch, forces: session.forces }
     if (!top) {
       log('err', '** Error: no top-level entity selected (use the Top selector or "vsim <entity>").')
       return
     }
-    if (!compiledOk || d.hasUnsaved) {
-      if (!(await compile())) return
+    if (needsCompile || d.hasUnsaved) {
+      if (!(await compile('out-of-date'))) return
     }
     let target: number | 'all' = 'all'
     if (mode === 'step') {
-      const len = lengthFs ?? parseTime(runLength)
+      const len = lengthFs ?? parseTime(runLength, d.timeUnit)
       if (!len) {
         log('err', `** Error: invalid run length "${runLength}" (e.g. 100 ns, 1 us).`)
         return
@@ -199,7 +242,7 @@ export function useSimulation(d: SimulationDeps) {
 
     setBusy(target === 'all' ? 'Running -all…' : `Running to ${formatTime(target)}…`)
     try {
-      const r = await api.simulate(d.dir, top, target, std, forces)
+      const r = await api.simulate(d.dir, top, target, std, forces, arch)
       if (r.ok && r.vcdPath) {
         setBusy(LOADING_WAVEFORM)
         const data = await loadVcd(r.vcdPath, `${top} — ${r.vcdPath.split('/').pop()}${r.forced ? ' (forced)' : ''}`, top, r.forced)
@@ -221,6 +264,15 @@ export function useSimulation(d: SimulationDeps) {
     log('info', `Simulation time reset to 0 ns. Wave signals${session.forces.length ? ' and forces' : ''} kept.`)
   }
 
+  /** `quit -sim`: unload the simulation. The project stays open and the wave list and the forces stay saved. */
+  const quitSim = () => {
+    cancelLoad()
+    setSimTime(0)
+    setVcd(null)
+    setVcdTitle('')
+    log('info', 'Simulation ended.')
+  }
+
   const breakRun = async () => {
     const stopped = await api.stop()
     log(stopped ? 'warn' : 'info', stopped ? 'Break requested.' : 'Nothing is running.')
@@ -235,7 +287,7 @@ export function useSimulation(d: SimulationDeps) {
   /** `force <args>`: applies from the current simulation time on the next run. */
   const force = (args: string) => {
     if (!d.top) return log('err', 'Select a top-level entity first.')
-    const f = parseForce(args, simTime)
+    const f = parseForce(args, simTime, d.timeUnit)
     if (typeof f === 'string') return log('err', `** Error: ${f}`)
     const err = forceError(f.signal, d.topEntity)
     if (err) return log('err', err)
@@ -252,6 +304,7 @@ export function useSimulation(d: SimulationDeps) {
     std,
     setStd,
     compiledOk,
+    needsCompile,
     diagnostics,
     status,
     runLength,
@@ -267,6 +320,7 @@ export function useSimulation(d: SimulationDeps) {
     compile,
     run,
     restart,
+    quitSim,
     breakRun,
     openVcd,
     listForces,

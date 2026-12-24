@@ -7,23 +7,31 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GhdlStatus, MenuAction, WindowInfo } from '@shared/contract'
 import { entryForKey, entryToRun, type MenuEntry } from '@shared/menu'
 import type { ProjectFile } from '@shared/project'
+import { defaultRadix, formatValue } from '@shared/waveform/radix'
 import { formatTime } from '@shared/waveform/time'
+import { valueAt, type VcdSignal } from '@shared/waveform/vcd'
 import { api, errorMessage } from '../services/api'
 import EditorPane from '../features/editor/EditorPane'
 import { useEditorTabs, WAVE_TAB } from '../features/editor/useEditorTabs'
+import LibraryPanel from '../features/project/LibraryPanel'
 import ProjectPanel from '../features/project/ProjectPanel'
+import SimPanel from '../features/project/SimPanel'
 import { useProject } from '../features/project/useProject'
 import { suggestedForceValue } from '../features/simulation/checks'
+import type { SimOptions } from '../features/simulation/session'
+import StartSimulationDialog from '../features/simulation/StartSimulationDialog'
 import { useSession } from '../features/simulation/useSession'
 import { useSimulation } from '../features/simulation/useSimulation'
 import { parseCommand, type Command } from '../features/transcript/commands'
+import { MAX_DO_DEPTH, splitDoScript, type DoCommand } from '../features/transcript/doScript'
 import { HELP } from '../features/transcript/help'
 import Transcript from '../features/transcript/Transcript'
 import { useTranscript } from '../features/transcript/useTranscript'
 import type { ImageBackground } from '../features/waveform/exportImage'
-import Waveform, { type WaveImageSource } from '../features/waveform/Waveform'
+import Waveform, { type WaveControl, type WaveImageSource } from '../features/waveform/Waveform'
+import { useInstancePorts } from '../features/waveform/useInstancePorts'
 import { fromWaveDo, matchKeyCase, toWaveDo } from '../features/waveform/waveFormat'
-import { addSignals, addToGroup, groupItems, insertDivider, matchSignals, renameDivider, renameGroup, setRadixAll, signalKey } from '../features/waveform/waveItems'
+import { addDividerToGroup, addSignals, addToGroup, groupItems, insertDivider, matchSignals, renameDivider, renameGroup, setRadixAll, signalKey } from '../features/waveform/waveItems'
 import { CloseIcon, WaveIcon } from '../ui/icons'
 import ExportImageDialog from './ExportImageDialog'
 import PromptDialog, { type Prompt } from './PromptDialog'
@@ -34,6 +42,33 @@ import { useSplitters } from './useSplitters'
 
 const fileName = (p: string) => p.split('/').pop()!
 
+/** Tabs of the side panel, as in ModelSim. */
+type SideTab = 'project' | 'library' | 'sim'
+/**
+ * How a Transcript command failed. `error` is the message; `reported` says the details are already
+ * in the Transcript (a compilation lists its own errors), so the message is only shown where it
+ * adds something: with the file and line of a script.
+ */
+interface Failure {
+  error: string
+  reported?: true
+}
+
+/** Where a command that comes from a script was read. */
+interface ScriptOrigin {
+  /** the script file, as named in the `do` command */
+  file: string
+  line: number
+  /** how many scripts are running inside one another, this one included */
+  depth: number
+}
+
+const SIDE_TABS: { id: SideTab; label: string }[] = [
+  { id: 'project', label: 'Project' },
+  { id: 'library', label: 'Library' },
+  { id: 'sim', label: 'sim' }
+]
+
 export default function App() {
   const { lines, log, clear } = useTranscript()
   const project = useProject()
@@ -43,6 +78,8 @@ export default function App() {
     log,
     dir: project.dir,
     top: project.top,
+    arch: session.arch,
+    timeUnit: session.timeUnit,
     topEntity: project.topEntity,
     entities: project.entities,
     files: project.files,
@@ -56,10 +93,54 @@ export default function App() {
   const { leftW, bottomH, drag } = useSplitters()
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [exportingImage, setExportingImage] = useState(false)
+  /** the Start Simulation dialog is open */
+  const [startingSim, setStartingSim] = useState(false)
   /** set by the wave window: renders what it shows as a PNG image */
   const waveImage = useRef<WaveImageSource | null>(null)
+  /** set by the wave window: its zoom actions and the time of its active cursor */
+  const waveControl = useRef<WaveControl | null>(null)
   const [ghdl, setGhdl] = useState<Pick<GhdlStatus, 'path' | 'version'>>({ path: null, version: null })
   const [windowInfo, setWindowInfo] = useState<WindowInfo | null>(null)
+  const [sideTab, setSideTab] = useState<SideTab>('project')
+  /** scope key of the current instance: chosen in the sim tab, read by the Objects panel; screen state, not saved */
+  const [instance, setInstance] = useState('')
+  const instancePorts = useInstancePorts(sim.vcd, instance, project.top, project.files.map((f) => f.path))
+  /** the sim tab was already selected by itself for this project: later simulations leave the tabs alone */
+  const simTabShown = useRef(false)
+
+  // ---------- waiting for a render ----------
+  // A script runs one command after the other, and each must see the state the previous one left
+  // (the top `vsim` chose, the waveform `run` loaded). State only reaches the functions of this
+  // component in the next render, so the script waits for it between commands.
+  const [renderCount, setRenderCount] = useState(0)
+  const renderWanted = useRef(0)
+  const renderWaiters = useRef<{ at: number; resolve: () => void }[]>([])
+  useEffect(() => {
+    // a waiter is served by the render that carries its own request: an earlier one (a click handled
+    // meanwhile) may not include the state changes made before the request
+    const due = renderWaiters.current.filter((w) => w.at <= renderCount)
+    if (!due.length) return
+    renderWaiters.current = renderWaiters.current.filter((w) => w.at > renderCount)
+    due.forEach((w) => w.resolve())
+  })
+  /** Promise that resolves once every state change made so far has been rendered. */
+  const rendered = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        const at = ++renderWanted.current
+        renderWaiters.current.push({ at, resolve })
+        setRenderCount(at)
+      }),
+    []
+  )
+
+  useEffect(() => {
+    if (!sim.vcd || simTabShown.current) return
+    simTabShown.current = true
+    setSideTab('sim')
+  }, [sim.vcd])
+  // the sim tab is disabled without a simulation: until one loads again, Project takes its place
+  const shownSideTab: SideTab = sideTab === 'sim' && !sim.vcd ? 'project' : sideTab
 
   // ---------- project ----------
   const saveEditors = async (tabs = editor.unsaved()) => {
@@ -75,6 +156,8 @@ export default function App() {
     async (d: string, fileToOpen?: string) => {
       editor.reset()
       sim.reset()
+      simTabShown.current = false
+      setSideTab('project')
       const list = await project.open(d)
       log('info', `Project opened: ${d} (${list.length} VHDL file(s))`)
       const first = fileToOpen ?? (list.find((f) => f.kind === 'design') ?? list[0])?.path
@@ -102,6 +185,19 @@ export default function App() {
   const selectTop = (name: string) => {
     project.setTop(name)
     sim.resetRun()
+  }
+
+  /** Library tab: double-click on an entity, the same as choosing it in the Top selector. */
+  const setTopFromLibrary = (name: string) => {
+    if (name === project.top) return
+    selectTop(name)
+    log('info', `Top-level set to ${name}.`)
+  }
+
+  /** sim tab: double-click on an instance adds its signals to the wave. */
+  const addInstanceSignals = (signals: VcdSignal[]) => {
+    session.setWaves((ws) => addSignals(ws, signals))
+    editor.setActive(WAVE_TAB)
   }
 
   const openFolder = async () => {
@@ -175,6 +271,9 @@ export default function App() {
       switch (action) {
         case 'open':
           editor.openFile(f.path)
+          break
+        case 'compile':
+          await sim.compile('selected', f.path)
           break
         case 'set-top':
           if (tb) {
@@ -344,58 +443,117 @@ export default function App() {
     }
   }
 
-  /** Run `work` on the absolute path of a file named in a Transcript command; a relative name is under the project folder. */
-  const withFile = async (name: string, work: (path: string) => Promise<void>) => {
+  /**
+   * Run `work` on the absolute path of a file named in a Transcript command; a relative name is
+   * under the project folder. Gives the failure when the file cannot be named or `work` throws.
+   */
+  const withFile = async (name: string, work: (path: string) => Promise<void>): Promise<Failure | void> => {
     const absolute = /^(\/|[A-Za-z]:[\\/])/.test(name)
-    if (!absolute && !project.dir) return log('err', `No project open: give the full path of ${name}.`)
+    if (!absolute && !project.dir) return { error: `No project open: give the full path of ${name}.` }
     try {
       await work(absolute ? name : `${project.dir}/${name}`)
     } catch (e) {
-      log('err', errorMessage(e))
+      return { error: errorMessage(e) }
     }
   }
 
   // ---------- Transcript commands ----------
-  const execute = (c: Command) => {
+  /**
+   * Execute a parsed command; the promise resolves when the command is over (a compilation or a
+   * run included), with the failure when there was one. `depth` is how many scripts are running
+   * around it (0 = typed in the Transcript).
+   */
+  const execute = async (c: Command, depth: number): Promise<Failure | void> => {
     switch (c.kind) {
       case 'help':
         return HELP.forEach((h) => log('info', h))
       case 'clear':
         return clear()
-      case 'compile':
-        return void sim.compile()
-      case 'vsim':
+      case 'compile': {
+        // `vcom <file>` names the file relative to the project folder, as the Project panel shows it
+        const ok = await (c.mode === 'selected' ? sim.compile('selected', project.files.find((f) => f.rel === c.file)?.path ?? c.file) : sim.compile(c.mode))
+        return ok ? undefined : { error: 'compilation failed.', reported: true }
+      }
+      case 'vsim': {
         if (!project.entities.some((e) => e.name === c.entity)) log('warn', `Entity "${c.entity}" not found in project files (using it anyway).`)
+        const changed = c.entity !== project.top
+        // only what the command names is changed: the rest stays as the session of that top has it
+        const options: SimOptions = { ...(c.arch && { arch: c.arch }), ...(c.timeUnit && { timeUnit: c.timeUnit }) }
+        session.setSimOptions(c.entity, options)
         selectTop(c.entity)
-        return log('info', `Top-level set to ${c.entity}. Use "run" to simulate.`)
+        log('info', `Top-level set to ${c.entity}${c.arch ? `(${c.arch})` : ''}.${c.timeUnit ? ` Default time unit: ${c.timeUnit}.` : ''} Use "run" to simulate.`)
+        if (changed) {
+          // the session of the new top (wave list, forces) is read after the render that sets the top
+          await rendered()
+          await session.whenLoaded()
+        }
+        return
+      }
       case 'run':
-        return void (c.mode === 'all' ? sim.run('all') : sim.run('step', c.lengthFs))
+        return c.mode === 'all' ? sim.run('all') : sim.run('step', c.lengthFs)
       case 'restart':
         return sim.restart()
+      case 'quit-sim':
+        return sim.quitSim()
       case 'break':
-        return void sim.breakRun()
+        return sim.breakRun()
       case 'delete-wave':
         return session.setWaves([])
       case 'add-wave': {
-        if (!sim.vcd) return log('err', 'No simulation data yet — run first.')
+        if (!sim.vcd) return { error: 'No simulation data yet — run first.' }
         const found = matchSignals(c.pattern, project.top, sim.vcd.signals)
         if (!found.length) return log('warn', `No signals match ${c.pattern}.`)
-        session.setWaves((ws) => addSignals(ws, found, { radix: c.radix, color: c.color }))
+        session.setWaves((ws) => addSignals(ws, found, { radix: c.radix, color: c.color, height: c.height }))
         return editor.setActive(WAVE_TAB)
       }
-      case 'add-divider':
-        session.setWaves((ws) => insertDivider(ws, c.label))
+      case 'add-divider': {
+        const { label, group } = c
+        session.setWaves((ws) => (group === undefined ? insertDivider(ws, label) : addDividerToGroup(ws, group, label)))
         return editor.setActive(WAVE_TAB)
+      }
       case 'add-group': {
-        if (!sim.vcd) return log('err', 'No simulation data yet — run first.')
+        if (!sim.vcd) return { error: 'No simulation data yet — run first.' }
         const signals = sim.vcd.signals
         const found = c.patterns.flatMap((p) => matchSignals(p, project.top, signals))
         if (!found.length) return log('warn', `No signals match ${c.patterns.join(' ')}.`)
-        session.setWaves((ws) => addToGroup(ws, c.name, found))
+        session.setWaves((ws) => addSignals(addToGroup(ws, c.name, found), found, { radix: c.radix, color: c.color, height: c.height }))
         return editor.setActive(WAVE_TAB)
       }
       case 'radix':
         return session.setWaves((ws) => setRadixAll(ws, c.radix))
+      case 'examine': {
+        const data = sim.vcd
+        if (!data) return { error: 'No simulation loaded — run first.' }
+        const fs = c.timeFs ?? waveControl.current?.cursorTimeFs() ?? data.endTime * data.timescaleFs
+        // a time after the end of the run reads the last values
+        const t = Math.min(fs / data.timescaleFs, data.endTime)
+        const missing: string[] = []
+        for (const name of c.signals) {
+          const found = matchSignals(name, project.top, data.signals)
+          if (!found.length) missing.push(name)
+          for (const sig of found) {
+            const v = valueAt(sig, t)
+            const text = v === undefined ? '(no value)' : sig.width === 1 || sig.kind === 'real' ? v.toUpperCase() : formatValue(v, c.radix ?? defaultRadix(sig.width))
+            log('info', `${signalKey(sig)} = ${text} @ ${formatTime(t * data.timescaleFs)}`)
+          }
+        }
+        return missing.length ? { error: `examine: no signal matches ${missing.join(', ')}.` } : undefined
+      }
+      case 'wave-zoom': {
+        if (!sim.vcd) return { error: 'No waveform loaded — run first.' }
+        // the wave window measures itself after it is shown (and after a run gave it data): the
+        // zoom needs that width, which arrives two frames and one render later
+        editor.setActive(WAVE_TAB)
+        await rendered()
+        await new Promise<void>((f) => requestAnimationFrame(() => requestAnimationFrame(() => f())))
+        await rendered()
+        const wave = waveControl.current
+        if (!wave) return { error: 'No waveform loaded — run first.' }
+        if (c.mode === 'range') return wave.zoomRange(c.fromFs, c.toFs)
+        return c.mode === 'full' ? wave.zoomFull() : c.mode === 'in' ? wave.zoomIn() : wave.zoomOut()
+      }
+      case 'echo':
+        return log('info', c.text)
       case 'list-forces':
         return sim.listForces()
       case 'force':
@@ -405,20 +563,50 @@ export default function App() {
       case 'std':
         return sim.setStd(c.std)
       case 'write-format':
-        return void withFile(c.path, async (path) => {
+        return withFile(c.path, async (path) => {
           await api.writeFile(path, toWaveDo(session.waves))
           log('info', `Wave format saved: ${path}`)
         })
       case 'do':
-        return void withFile(c.path, async (path) => applyWaveFormat(path, await api.readFile(path)))
+        if (depth >= MAX_DO_DEPTH) return { error: `do ${c.path}: more than ${MAX_DO_DEPTH} scripts running inside one another.` }
+        return withFile(c.path, async (path) => runScript(c.path, splitDoScript(await api.readFile(path)), depth + 1))
     }
   }
 
-  const runCommand = (raw: string) => {
-    const c = parseCommand(raw)
+  /**
+   * Run a command line: show it in the Transcript, execute it and report its failure. The promise
+   * resolves when the command is over. `script` tells where the line comes from when a script is
+   * running it: the failure is then reported with that file and line.
+   */
+  const runCommand = async (raw: string, script?: ScriptOrigin): Promise<void> => {
+    const c = parseCommand(raw, session.timeUnit)
     if (!('kind' in c && c.kind === 'clear')) log('cmd', raw)
-    if ('error' in c) log('err', c.error)
-    else execute(c)
+    let failure: Failure | void
+    if ('error' in c) failure = c
+    else {
+      try {
+        failure = await execute(c, script?.depth ?? 0)
+      } catch (e) {
+        failure = { error: errorMessage(e) }
+      }
+    }
+    if (!failure) return
+    if (script) log('err', `** Error: ${script.file}(${script.line}): ${failure.error.replace(/^\*\* Error:\s*/, '')}`)
+    else if (!failure.reported) log('err', failure.error)
+  }
+  /** the `runCommand` of the latest render: the one a script must call, since its own is from the render it started in */
+  const latestRunCommand = useRef(runCommand)
+  latestRunCommand.current = runCommand
+
+  /**
+   * Run the commands of the script `file` in order, each one after the previous is over and its
+   * effects are rendered. A command that fails is reported and the script goes on.
+   */
+  const runScript = async (file: string, commands: DoCommand[], depth: number) => {
+    for (const { line, text } of commands) {
+      await rendered()
+      await latestRunCommand.current(text, { file, line, depth })
+    }
   }
 
   // ---------- menus (native on macOS, the title bar's MenuBar elsewhere) ----------
@@ -428,7 +616,11 @@ export default function App() {
   const canSave = !!activeTab && editor.dirty.has(activeTab.path)
   const disabledActions: Partial<Record<MenuAction, boolean>> = {
     save: !canSave,
-    compile: !hasProject || busy,
+    // Compile Selected acts on the file of the active editor tab
+    'compile-selected': !hasProject || busy || !activeTab,
+    'compile-out-of-date': !hasProject || busy,
+    'compile-all': !hasProject || busy,
+    'start-simulation': !hasProject || busy,
     run: !hasProject || busy,
     'run-all': !hasProject || busy,
     break: !busy,
@@ -445,7 +637,10 @@ export default function App() {
     'open-file': () => void openFileOrAdd(),
     'open-vcd': () => void sim.openVcd(),
     save: saveActive,
-    compile: () => void sim.compile(),
+    'compile-selected': () => void (activeTab && sim.compile('selected', activeTab.path)),
+    'compile-out-of-date': () => void sim.compile('out-of-date'),
+    'compile-all': () => void sim.compile('all'),
+    'start-simulation': () => setStartingSim(true),
     run: () => void sim.run('step'),
     'run-all': () => void sim.run('all'),
     restart: sim.restart,
@@ -504,9 +699,11 @@ export default function App() {
         onOpenFile={openFileOrAdd}
         onNewFile={newFile}
         onSave={saveActive}
-        onCompile={() => sim.compile()}
+        onCompile={() => sim.compile('out-of-date')}
+        onCompileAll={() => sim.compile('all')}
         onStd={sim.setStd}
         onTop={selectTop}
+        onStartSimulation={() => setStartingSim(true)}
         onRunLength={sim.setRunLength}
         onRun={() => sim.run('step')}
         onRunAll={() => sim.run('all')}
@@ -516,20 +713,40 @@ export default function App() {
       />
 
       <aside className="left">
-        <ProjectPanel
-          dir={project.dir}
-          files={project.files}
-          status={sim.status}
-          active={editor.active}
-          dirty={editor.dirty}
-          onOpen={(p) => editor.openFile(p)}
-          onContextMenu={fileMenu}
-          onOpenFolder={openFolder}
-          onNewProject={newProject}
-          onOpenFile={openFileOrAdd}
-          onNewFile={newFile}
-          onRefresh={() => project.refresh()}
-        />
+        <div className="side-tabs">
+          {SIDE_TABS.map((t) => (
+            <button
+              key={t.id}
+              className={'side-tab' + (shownSideTab === t.id ? ' active' : '')}
+              disabled={t.id === 'sim' && !sim.vcd}
+              onClick={() => setSideTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="side-body">
+          {shownSideTab === 'project' && (
+            <ProjectPanel
+              dir={project.dir}
+              files={project.files}
+              status={sim.status}
+              active={editor.active}
+              dirty={editor.dirty}
+              onOpen={(p) => editor.openFile(p)}
+              onContextMenu={fileMenu}
+              onOpenFolder={openFolder}
+              onNewProject={newProject}
+              onOpenFile={openFileOrAdd}
+              onNewFile={newFile}
+              onRefresh={() => project.refresh()}
+            />
+          )}
+          {shownSideTab === 'library' && (
+            <LibraryPanel files={project.files} status={sim.status} top={project.top} onTop={setTopFromLibrary} onOpen={(p) => editor.openFile(p)} />
+          )}
+          {shownSideTab === 'sim' && sim.vcd && <SimPanel data={sim.vcd} instance={instance} onSelect={setInstance} onAdd={addInstanceSignals} />}
+        </div>
       </aside>
       <div className="resizer x" onMouseDown={drag('x')} />
 
@@ -563,7 +780,7 @@ export default function App() {
               title={sim.vcdTitle}
               forced={new Set(session.forces.map((f) => `/${project.top}/${f.signal}`))}
               onForce={forceDialog}
-              onNoForce={(key) => runCommand(`noforce ${key.split('/').pop()}`)}
+              onNoForce={(key) => void runCommand(`noforce ${key.split('/').pop()}`)}
               onInsertDivider={insertDividerDialog}
               onRenameDivider={renameDividerDialog}
               onGroup={groupDialog}
@@ -572,6 +789,9 @@ export default function App() {
               onCursorsChange={session.saveCursors}
               onExportImage={exportImageDialog}
               imageSource={waveImage}
+              control={waveControl}
+              instance={instance}
+              ports={instancePorts}
             />
           </div>
           {activeTab && (
@@ -590,13 +810,28 @@ export default function App() {
 
       <div className="resizer y" onMouseDown={drag('y')} />
       <section className="bottom">
-        <Transcript lines={lines} prompt={sim.vcd ? 'VSIM>' : 'ModelSim>'} onCommand={runCommand} onJump={(f, l, c) => editor.openFile(f, l, c)} />
+        <Transcript lines={lines} prompt={sim.vcd ? 'VSIM>' : 'ModelSim>'} onCommand={(raw) => void runCommand(raw)} onJump={(f, l, c) => editor.openFile(f, l, c)} />
       </section>
 
       {prompt && <PromptDialog prompt={prompt} onChange={setPrompt} onClose={() => setPrompt(null)} />}
+      {startingSim && project.dir && (
+        <StartSimulationDialog
+          dir={project.dir}
+          std={sim.std}
+          top={project.top}
+          arch={session.arch}
+          timeUnit={session.timeUnit}
+          needsCompile={sim.needsCompile || editor.dirty.size > 0}
+          busy={busy}
+          onCompile={() => sim.compile('out-of-date')}
+          // the choice is a `vsim` command: it is shown in the Transcript and takes the same path as a typed one
+          onOk={(entity, arch, unit) => void runCommand(`vsim -t ${unit} work.${entity}${arch ? `(${arch})` : ''}`)}
+          onClose={() => setStartingSim(false)}
+        />
+      )}
       {exportingImage && <ExportImageDialog onExport={(background) => void exportImage(background)} onClose={() => setExportingImage(false)} />}
 
-      <StatusBar busy={sim.busy} diagnostics={sim.diagnostics} top={project.top} std={sim.std} ghdl={ghdl} />
+      <StatusBar busy={sim.busy} diagnostics={sim.diagnostics} top={project.top} arch={session.arch} std={sim.std} ghdl={ghdl} />
     </div>
   )
 }

@@ -17,11 +17,12 @@ export function bumpCompile(wd: string): void {
 
 /**
  * Build the key that identifies one elaboration result: the compile stamp of `wd`, the elaborated
- * unit name and the text of the generated force testbench (empty when there is none).
+ * unit name, the architecture asked for (empty when GHDL chooses it) and the text of the generated
+ * force testbench (empty when there is none).
  */
-export function elaborationKey(wd: string, unit: string, wrapperSrc?: string): string {
-  // NUL cannot appear in a unit name, so the three parts never run into each other
-  return [compileStamps.get(wd) ?? 0, unit, wrapperSrc ?? ''].join('\0')
+export function elaborationKey(wd: string, unit: string, wrapperSrc?: string, arch?: string): string {
+  // NUL cannot appear in a unit name, so the parts never run into each other
+  return [compileStamps.get(wd) ?? 0, unit, arch ?? '', wrapperSrc ?? ''].join('\0')
 }
 
 /** Tell whether `key` is the last elaboration recorded for `wd`. */

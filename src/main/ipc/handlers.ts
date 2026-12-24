@@ -9,6 +9,7 @@ import { dirname } from 'node:path'
 import { INVOKE_METHODS, type Handlers } from '@shared/contract'
 import { compileFiles } from '../ghdl/compile'
 import { forceWrapper } from '../ghdl/forceWrapper'
+import { listLibrary } from '../ghdl/library'
 import { stopCurrent } from '../ghdl/process'
 import { simulate } from '../ghdl/simulate'
 import { ghdlStatus } from '../ghdl/toolchain'
@@ -105,20 +106,21 @@ export function createHandlers(getWin: () => BrowserWindow | null): Handlers {
 
     // --- GHDL ---
     ghdlStatus: () => ghdlStatus(),
-    compile: (dir, files, std) => compileFiles(dir, files, std, sendLog),
-    simulate: async (dir, top, stopFs, std, forces = []) => {
+    compile: (dir, files, std, mode) => compileFiles(dir, files, std, sendLog, mode),
+    listLibrary: (dir, std) => listLibrary(dir, std),
+    simulate: async (dir, top, stopFs, std, forces = [], arch) => {
       let wrapper: string | undefined
       if (forces.length) {
         try {
           const src = findEntitySource(dir, top)
           if (!src) throw new Error(`entity ${top} not found in project files`)
-          wrapper = forceWrapper(src, top, forces)
+          wrapper = forceWrapper(src, top, forces, arch)
         } catch (e) {
           sendLog('err', `** Error: force: ${(e as Error).message}`)
           return { ok: false }
         }
       }
-      return simulate(dir, top, stopFs, std, sendLog, wrapper)
+      return simulate(dir, top, stopFs, std, sendLog, wrapper, arch)
     },
     stop: () => stopCurrent(),
 

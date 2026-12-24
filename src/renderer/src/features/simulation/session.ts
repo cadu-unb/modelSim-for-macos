@@ -1,9 +1,11 @@
 /**
  * Per-project, per-top session saved in <project>/.vhdlsim/session-<top>.json:
  * the wave list (signals with radix, expansion, color and height, dividers, and groups of them), the active forces
- * and the cursors of the wave window.
+ * the cursors of the wave window, and what Start Simulation chose for this top (architecture and
+ * default time unit).
  */
 import type { ForceCmd } from '@shared/simulation/force'
+import { isTimeUnit, type TimeUnit } from '@shared/waveform/time'
 import type { Cursor } from '../waveform/cursors'
 import type { WaveItem } from '../waveform/waveItems'
 
@@ -18,7 +20,14 @@ export interface Session {
   forces: ForceCmd[]
   /** cursors of the wave window, in creation order; files written before they existed have no such field */
   cursors: Cursor[]
+  /** architecture of the top chosen for the simulation; absent = the one GHDL takes by default */
+  arch?: string
+  /** unit of a time typed without one (`run 2`, run length, `force` times); absent = ns */
+  timeUnit?: TimeUnit
 }
+
+/** What Start Simulation chooses besides the top entity; both are saved in the session of that top. */
+export type SimOptions = Pick<Session, 'arch' | 'timeUnit'>
 
 export const sessionPath = (dir: string, top: string) => `${dir}/.vhdlsim/session-${top}.json`
 
@@ -51,14 +60,19 @@ function readCursors(cursors: unknown): Cursor[] | null {
   })
 }
 
-/** Parse a saved session; unknown or outdated parts come back as null. */
-export function parseSession(text: string): { waves: WaveItem[] | null; forces: ForceCmd[] | null; cursors: Cursor[] | null } {
+/**
+ * Parse a saved session; unknown or outdated parts come back as null. `arch` and `timeUnit` are
+ * only present in the result when the file has a valid value for them.
+ */
+export function parseSession(text: string): { waves: WaveItem[] | null; forces: ForceCmd[] | null; cursors: Cursor[] | null } & SimOptions {
   try {
     const s = JSON.parse(text) as Partial<Session> & { v?: number }
     return {
       waves: readWaves(s),
       forces: Array.isArray(s.forces) ? s.forces : null,
-      cursors: readCursors(s.cursors)
+      cursors: readCursors(s.cursors),
+      ...(typeof s.arch === 'string' && s.arch && { arch: s.arch }),
+      ...(isTimeUnit(s.timeUnit) && { timeUnit: s.timeUnit })
     }
   } catch {
     return { waves: null, forces: null, cursors: null }

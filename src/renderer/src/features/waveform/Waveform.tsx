@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { findEdge } from '@shared/waveform/search'
 import { formatTime } from '@shared/waveform/time'
+import type { PortMode } from '@shared/vhdl/scan'
 import type { VcdData, VcdSignal } from '@shared/waveform/vcd'
 import { formatMs, lastMs, perfEnabled, perfLog, sinceMark, time } from '../../services/perf'
 import { CursorsIcon, FitIcon, ListIcon, MinusIcon, PlusIcon } from '../../ui/icons'
@@ -15,7 +16,7 @@ import CursorPanel from './CursorPanel'
 import { addCursor, cursorNear, moveCursor, nearestCursor, type Cursor } from './cursors'
 import { drawWaves } from './draw'
 import { waveImagePng, type ImageBackground } from './exportImage'
-import ObjectsPanel from './ObjectsPanel'
+import ObjectsPanel, { SIGNALS_DRAG_TYPE } from './ObjectsPanel'
 import SearchBar from './SearchBar'
 import * as sel from './selection'
 import SignalList, { type SelectMode } from './SignalList'
@@ -32,6 +33,17 @@ import { activeCursorOf, createWaveView, type WaveView } from './waveView'
  * content in base64, or null when there is nothing to show (no waveform, or the window is hidden).
  */
 export type WaveImageSource = (background: ImageBackground) => string | null
+
+/** What the Transcript commands do to the wave window (`wave zoom …`) and read from it (`examine`). Times in femtoseconds. */
+export interface WaveControl {
+  zoomFull: () => void
+  zoomIn: () => void
+  zoomOut: () => void
+  /** show exactly the interval from `fromFs` to `toFs` */
+  zoomRange: (fromFs: number, toFs: number) => void
+  /** time of the active cursor; null when there is no cursor */
+  cursorTimeFs: () => number | null
+}
 
 interface Props {
   data: VcdData | null
@@ -58,6 +70,12 @@ interface Props {
   onExportImage?: () => void
   /** kept pointing at the function that renders the image of the current state; null while this component is not mounted */
   imageSource?: { current: WaveImageSource | null }
+  /** kept pointing at the actions of the current state; null while this component is not mounted */
+  control?: { current: WaveControl | null }
+  /** scope key of the current instance, chosen in the sim tab of the side panel ('' = the first one) */
+  instance: string
+  /** port name (lower case) → mode, for the entity of the current instance; empty when it is not known */
+  ports: ReadonlyMap<string, PortMode>
 }
 
 /** How close to the line of a cursor, in pixels, a click picks that cursor instead of moving the active one. */
@@ -112,7 +130,7 @@ function ValueHeader({ waveView, width }: { waveView: WaveView; width: number })
   )
 }
 
-export default function Waveform({ data, waves, onWavesChange, title, forced, onForce, onNoForce, onInsertDivider, onRenameDivider, onGroup, onRenameGroup, cursors: sessionCursors, onCursorsChange, onExportImage, imageSource }: Props) {
+export default function Waveform({ data, waves, onWavesChange, title, forced, onForce, onNoForce, onInsertDivider, onRenameDivider, onGroup, onRenameGroup, cursors: sessionCursors, onCursorsChange, onExportImage, imageSource, control, instance, ports }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -287,6 +305,26 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
     }
   })
 
+  // ---------- control from the Transcript ----------
+  // No dependency list, as above: the actions read the size and the end of the current data.
+  useEffect(() => {
+    if (!control) return
+    control.current = {
+      zoomFull: fit,
+      zoomIn: () => zoomAt(0.5),
+      zoomOut: () => zoomAt(2),
+      // a hidden wave window measures 0: the same minimum width as `fitView`
+      zoomRange: (fromFs, toFs) => waveView.set({ view: { start: fromFs / ts, scale: (toFs - fromFs) / ts / Math.max(50, size.w) } }),
+      cursorTimeFs: () => {
+        const cursor = activeCursorOf(waveView.get())
+        return cursor ? cursor.t * ts : null
+      }
+    }
+    return () => {
+      control.current = null
+    }
+  })
+
   // ---------- mouse ----------
   const timeAtX = (x: number) => {
     const { view } = waveView.get()
@@ -455,6 +493,19 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
     if (next !== waves) onWavesChange(next)
   }
 
+  /** Signals dragged from the Objects panel were dropped on the signal list: insert them before the row under the mouse, or at the end below the rows. */
+  const onDropSignals = (e: React.DragEvent<HTMLDivElement>) => {
+    const text = e.dataTransfer.getData(SIGNALS_DRAG_TYPE)
+    if (!text) return
+    e.preventDefault()
+    const keys: string[] = JSON.parse(text)
+    const sigs = keys.flatMap((k) => byKey.get(k) ?? [])
+    const el = e.currentTarget
+    const row = rows[items.rowAt(layout, e.clientY - el.getBoundingClientRect().top + el.scrollTop)]
+    const next = items.insertSignals(waves, sigs, row?.wi)
+    if (next !== waves) onWavesChange(next)
+  }
+
   const menuWi = menu ? rows[menu.row]?.wi : undefined
   const menuItem = menuWi !== undefined ? items.itemAt(waves, menuWi) : undefined
   const groupSelected = () => onGroup([...selectedItems])
@@ -489,7 +540,7 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
           <SearchBar rows={rows} anchor={selection.anchor} sig={anchorRow?.sig} waveView={waveView} onSelectRow={selectRow} onGoto={gotoTime} onClose={closeSearch} />
         )}
         <div className="wave-body">
-          {showObjects && <ObjectsPanel data={data} onAdd={addSignals} />}
+          {showObjects && <ObjectsPanel data={data} instance={instance} ports={ports} waveView={waveView} onAdd={addSignals} />}
           <div className="wave-grid">
             <div className="wave-head">
               <div style={{ width: nameW, position: 'relative' }}>
@@ -498,7 +549,13 @@ export default function Waveform({ data, waves, onWavesChange, title, forced, on
               </div>
               <ValueHeader waveView={waveView} width={valueW} />
             </div>
-            <div className="wave-scroll" ref={scrollRef} onScroll={(e) => waveView.set({ scrollTop: (e.target as HTMLDivElement).scrollTop })}>
+            <div
+              className="wave-scroll"
+              ref={scrollRef}
+              onScroll={(e) => waveView.set({ scrollTop: (e.target as HTMLDivElement).scrollTop })}
+              onDragOver={(e) => e.dataTransfer.types.includes(SIGNALS_DRAG_TYPE) && e.preventDefault()}
+              onDrop={onDropSignals}
+            >
               <SignalList
                 rows={rows}
                 layout={layout}

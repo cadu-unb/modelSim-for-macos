@@ -50,11 +50,17 @@ export const MENU: MenuSpec[] = [
   },
   {
     label: 'Compile',
-    items: [{ label: 'Compile All', action: 'compile', accelerator: 'CmdOrCtrl+B' }]
+    items: [
+      { label: 'Compile Selected', action: 'compile-selected' },
+      { label: 'Compile Out-of-Date', action: 'compile-out-of-date', accelerator: 'CmdOrCtrl+B' },
+      { label: 'Compile All', action: 'compile-all', accelerator: 'CmdOrCtrl+Shift+B' }
+    ]
   },
   {
     label: 'Simulate',
     items: [
+      { label: 'Start Simulation…', action: 'start-simulation' },
+      { separator: true },
       { label: 'Run (run length)', action: 'run', accelerator: 'F9' },
       { label: 'Run -All', action: 'run-all', accelerator: 'Shift+F9' },
       { label: 'Break', action: 'break', accelerator: 'CmdOrCtrl+.' },

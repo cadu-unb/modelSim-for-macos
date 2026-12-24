@@ -10,11 +10,15 @@ Como usar o VHDL Sim no Ubuntu (WSL). A instalação está no [README da raiz](.
 | Abrir o app com a moldura do sistema | `VHDLSIM_NATIVE_FRAME=1 npm run dev` | [Janela e menus](documentos/janela-e-menus.md#moldura-do-sistema) |
 | Ver quanto tempo cada etapa leva | `VHDLSIM_PERF=1 npm run dev` | [Medir o desempenho](documentos/medir-desempenho.md) |
 | Guardar o arranjo da onda | `write format wave wave.do` (no Transcript) | [Janela de ondas](documentos/janela-de-ondas.md#formato-da-onda-wavedo) |
-| Compilar o projeto | `Ctrl+B` | [Janela e menus](documentos/janela-e-menus.md#atalhos) |
+| Compilar só o que mudou | `Ctrl+B` | [Projeto, compilação e simulação](documentos/projeto-e-simulacao.md#três-formas-de-compilar) |
+| Compilar tudo do zero | `Ctrl+Shift+B` | [Projeto, compilação e simulação](documentos/projeto-e-simulacao.md#três-formas-de-compilar) |
+| Escolher o que simular | `Simulate → Start Simulation…` | [Projeto, compilação e simulação](documentos/projeto-e-simulacao.md#diálogo-start-simulation) |
+| Repetir uma sequência de comandos | `do run.do` (no Transcript) | [Projeto, compilação e simulação](documentos/projeto-e-simulacao.md#roteiros-do) |
 | Simular | `F9` | [Janela e menus](documentos/janela-e-menus.md#atalhos) |
 
 ## Documentos
 
 - [Janela e menus](documentos/janela-e-menus.md): mover e redimensionar a janela, usar a barra de menus e os atalhos de teclado.
 - [Medir o desempenho](documentos/medir-desempenho.md): ligar as linhas de tempo no Transcript e conferir se a placa de vídeo está em uso.
+- [Projeto, compilação e simulação](documentos/projeto-e-simulacao.md): abas Project, Library e sim, painel Objects, formas de compilar, diálogo Start Simulation e roteiros `.do`.
 - [Janela de ondas](documentos/janela-de-ondas.md): selecionar e agrupar sinais, cursores, busca, cores e bases, `wave.do` e exportar imagem.

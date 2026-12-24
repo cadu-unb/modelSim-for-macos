@@ -1,9 +1,9 @@
 /**
  * Wave format file: `write format wave wave.do` saves the list (a divider, a signal with radix,
  * color and height, a group) as ModelSim `add wave` lines; after `delete wave *`, `do wave.do`
- * brings the same list back. A file as ModelSim writes it (path in another case, an option and a
- * command not supported, a signal that is not in the simulation) loads too: what was skipped goes
- * to the Transcript and the signal that does not exist is shown as missing.
+ * runs those lines and brings the same list back. A file as ModelSim writes it (path in another
+ * case, an option with nothing to do here, a command not supported, a signal that is not in the
+ * simulation) runs too: what fails goes to the Transcript with the file and the line.
  * Ends with that second list loaded, for the screenshot.
  */
 import { script, transcriptLines, waitFor } from './helpers.mjs'
@@ -64,16 +64,16 @@ export default {
     command('delete wave *')
     await until(() => document.querySelectorAll('.wave-names > *').length === 0)
     command('do wave.do')
-    await until(() => line('Wave format loaded: '))
     await until(() => ${INSIDE}.length === 2)
     const after = state()
-    const noWarnings = !transcript().some((l) => l.includes('wave.do: line'))
+    const noWarnings = !transcript().some((l) => l.includes('wave.do('))
 
     // a file written by hand, the way ModelSim does it
     const dir = file.slice(0, file.lastIndexOf('/'))
     await window.api.writeFile(dir + '/modelsim.do', [
       'onerror {resume}',
       'quietly WaveActivateNextPane {} 0',
+      'delete wave *',
       'add wave -noupdate -divider {From ModelSim}',
       'add wave -noupdate -format Logic sim:' + paths.clk.toUpperCase(),
       'add wave -noupdate -group {Data bus} -radix hexadecimal -color magenta -height 48 ' + paths.count,
@@ -81,19 +81,18 @@ export default {
       'foo bar',
       'TreeUpdate [SetDefaultTree]',
       'WaveRestoreCursors {{Cursor 1} {100 ns} 0}',
-      'update'
+      'update',
+      'echo format done'
     ].join('\\n'))
     command('do modelsim.do')
-    await until(() => line('modelsim.do (3 signal(s))'))
-    await until(() => ${MISSING}.length === 1)
+    await until(() => line('# format done'))
+    await until(() => ${INSIDE}.length === 1)
     const modelsim = { ...state(), missing: ${MISSING}, clkFound: !nameRow('clk').classList.contains('missing') }
-    const warnings = transcript().filter((l) => l.includes('modelsim.do')).map((l) => l.slice(l.indexOf('modelsim.do')))
+    const warnings = transcript().filter((l) => l.includes('modelsim.do(') || l.includes('No signals match'))
 
-    // a file that does not exist and a script that is not a format file
+    // a file that does not exist
     command('do nothing.do')
     await until(() => line('ENOENT'))
-    command('do run.tcl')
-    await until(() => line('Usage: do <file.do>'))
     const unchanged = ${ROWS}.join() === modelsim.rows.join()
     await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
 
@@ -115,17 +114,11 @@ export default {
       fileSize: fileLines.length === r.names.length + 4,
       roundTrip: JSON.stringify(r.after) === JSON.stringify(r.before),
       noWarnings: r.noWarnings,
-      modelsimRows: same(r.modelsim.rows, ['wave-divider:From ModelSim', 'wave-name:clk', 'wave-group:Data bus', 'wave-name:count', 'wave-name:nope']),
+      modelsimRows: same(r.modelsim.rows, ['wave-divider:From ModelSim', 'wave-name:clk', 'wave-group:Data bus', 'wave-name:count']),
       modelsimGroup: same(r.modelsim.headers, ['Data bus(1)']) && same(r.modelsim.inside, ['count']),
       modelsimTall: r.modelsim.countHeight === 48 && r.before.countHeight === 24,
-      missing: same(r.modelsim.missing, ['nope']) && r.modelsim.clkFound,
-      warnings: same(r.warnings, [
-        'modelsim.do',
-        'modelsim.do: line 4: option -format ignored',
-        'modelsim.do: line 7: unknown command "foo bar", line skipped',
-        'modelsim.do (3 signal(s)).',
-        'modelsim.do are not in the current simulation.'
-      ]),
+      missing: r.modelsim.missing.length === 0 && r.modelsim.clkFound,
+      warnings: same(r.warnings, ['# No signals match /tb/dut/nope.', '# ** Error: modelsim.do(8): Unknown command "foo". Type "help".']),
       unchanged: r.unchanged
     }
     const failed = Object.keys(checks).filter((k) => !checks[k])

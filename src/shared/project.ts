@@ -1,6 +1,7 @@
 /**
  * Domain model shared by the main process and the interface: a project is a folder of VHDL
- * files; each file holds design units (entities, packages) and gets compile diagnostics.
+ * files; each file holds design units (entities, architectures, packages) and gets compile
+ * diagnostics.
  */
 
 /** VHDL standard passed to GHDL (`--std=`). */
@@ -18,6 +19,13 @@ export interface EntityInfo {
   top: boolean
 }
 
+/** An `architecture <name> of <entity> is` unit; both names in lower case. */
+export interface ArchitectureInfo {
+  name: string
+  /** entity it implements; may be declared in another file */
+  entity: string
+}
+
 export interface ProjectFile {
   /** absolute path */
   path: string
@@ -25,6 +33,15 @@ export interface ProjectFile {
   rel: string
   kind: FileKind
   entities: EntityInfo[]
+  /** lower-case names of the packages declared in this file */
+  packages: string[]
+  architectures: ArchitectureInfo[]
+  /**
+   * modification time on disk, in ms since the epoch: a different value means the file changed.
+   * Filled when the project folder is read (main/project/files.ts); absent in a list that was
+   * only classified from text
+   */
+  mtimeMs?: number
 }
 
 export interface Diagnostic {

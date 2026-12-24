@@ -46,7 +46,8 @@ O atalho de cada item aparece ao lado dele no menu, e também na dica dos botõe
 | File | Save | `Ctrl+S` |
 | File | Open Waveform (VCD)… | `Ctrl+Shift+O` |
 | File | Close Window | `Ctrl+W` |
-| Compile | Compile All | `Ctrl+B` |
+| Compile | Compile Out-of-Date | `Ctrl+B` |
+| Compile | Compile All | `Ctrl+Shift+B` |
 | Simulate | Run (run length) | `F9` |
 | Simulate | Run -All | `Shift+F9` |
 | Simulate | Break | `Ctrl+.` |
@@ -74,6 +75,7 @@ Nesse modo os botões de janela e a barra de menus do app não aparecem. Os atal
 
 ## Ver também
 
+- [Projeto, compilação e simulação](projeto-e-simulacao.md): as três formas de compilar e o diálogo Start Simulation.
 - [README da raiz](../../README.md): instalação, primeiro projeto e comandos do Transcript.
 
 [⬆️ Voltar ao README](../README.md)

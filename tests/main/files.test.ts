@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findEntitySource, listProject } from '../../src/main/project/files'
@@ -17,5 +17,16 @@ describe('listProject', () => {
     expect(files.map((f) => `${f.rel}:${f.kind}`)).toEqual(['alu_tb.vhdl:testbench', 'rtl/alu.vhd:design'])
     expect(findEntitySource(dir, 'alu')).toContain('entity alu')
     expect(findEntitySource(dir, 'nope')).toBeNull()
+  })
+
+  it('gives each file its modification time, which changes when the file does', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vhdl files '))
+    const p = join(dir, 'alu.vhd')
+    writeFileSync(p, 'entity alu is end;')
+    const before = listProject(dir)[0].mtimeMs
+    expect(before).toBe(statSync(p).mtimeMs)
+    const later = new Date(Date.now() + 5000)
+    utimesSync(p, later, later)
+    expect(listProject(dir)[0].mtimeMs).not.toBe(before)
   })
 })

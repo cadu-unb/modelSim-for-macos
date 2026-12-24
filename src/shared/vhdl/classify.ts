@@ -20,7 +20,7 @@ export function classifyFiles(sources: SourceFile[]): ProjectFile[] {
   const used = new Set(scanned.flatMap((s) => s.units.instantiates))
   return scanned.map(({ path, rel, units }) => {
     const entities: EntityInfo[] = units.entities.map((e) => ({ ...e, top: e.inputs.length === 0 && !used.has(e.name) }))
-    return { path, rel, kind: fileKind(units, entities, rel), entities }
+    return { path, rel, kind: fileKind(units, entities, rel), entities, packages: units.packages, architectures: units.architectures }
   })
 }
 

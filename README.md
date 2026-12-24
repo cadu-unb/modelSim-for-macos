@@ -99,11 +99,14 @@ A pasta [examples/counter](examples/counter) tem um contador com testbench para 
 
 | Comando | O que faz |
 |---|---|
-| `vcom` | compila todos os arquivos |
-| `vsim <entidade>` | escolhe o Top |
+| `vcom` | compila só o que mudou desde a última compilação (o arquivo alterado e os que vêm depois dele na ordem) |
+| `vcom -all` | compila todos os arquivos do zero |
+| `vcom counter.vhd` | compila um arquivo (nome relativo à pasta do projeto) |
+| `vsim <entidade>`, `vsim -t us work.counter_tb(sim)` | escolhe o Top e, se indicada, a arquitetura dele. `-t <unidade>` (`fs`, `ps`, `ns`, `us`, `ms`) define a unidade dos tempos digitados sem unidade em `run`, no campo de tempo da barra de ferramentas e em `force`; outro valor é erro. No menu: **Simulate → Start Simulation…** |
 | `run 100 ns` / `run 1 us` | avança a simulação |
 | `run -all` | roda até o testbench parar (limite de 60 s) |
 | `restart` | volta para 0 ns (mantém a onda e os forces) |
+| `quit -sim` | encerra a simulação: limpa a onda carregada e volta o tempo para 0, com o projeto aberto e a lista de sinais guardada |
 | `break` | interrompe a simulação |
 | `add wave *`, `add wave /tb/uut/*` | adiciona sinais à onda |
 | `add wave -radix hex -color cyan /tb/uut/*` | adiciona os sinais já com a base e a cor indicadas (quem já estava na onda também muda). Cores: `green`, `yellow`, `cyan`, `magenta`, `orange`, `blue`, `red`, `white` |
@@ -111,7 +114,10 @@ A pasta [examples/counter](examples/counter) tem um contador com testbench para 
 | `add wave -group Controle clk rst` | reúne os sinais que casam com os padrões em um grupo que abre e fecha (cria o grupo ou acrescenta ao de mesmo nome) |
 | `delete wave *` | limpa a onda |
 | `write format wave wave.do` | grava a lista da onda (sinais, divisores e grupos, com base, cor e altura) em um arquivo de formato do ModelSim; caminho relativo parte da pasta do projeto. No menu: **File → Save Wave Format…** |
-| `do wave.do` | carrega um arquivo de formato de onda (`.do`), substituindo a lista da onda; sinais que não existem na simulação atual ficam riscados. No menu: **File → Load Wave Format…** |
+| `do run.do` | executa um roteiro: um comando desta tabela por linha, um depois do outro (cada um espera o anterior terminar). Linhas em branco e comentários (`#`) são ignorados; erro em uma linha aparece como `** Error: run.do(<linha>): …` e o roteiro continua. Tcl (variáveis, `if`, `proc`, laços) não é suportado. Um arquivo de formato de onda também é um roteiro: `do wave.do` acrescenta os sinais dele à lista da onda. Caminho relativo parte da pasta do projeto |
+| `examine count`, `examine -radix hex -time 100 ns /tb/count` | mostra o valor dos sinais: no tempo indicado, ou no cursor ativo da onda, ou no fim da simulação |
+| `wave zoom full` / `in` / `out` / `range 0 ns 200 ns` | controla o zoom da janela de ondas |
+| `echo <texto>` | escreve o texto no Transcript |
 | `radix bin` / `oct` / `hex` / `unsigned` / `signed` / `ascii` | muda a base de todos os sinais |
 | `force <sinal> <valor> ...` | força uma entrada do Top |
 | `force` | lista os forces ativos |
@@ -134,6 +140,7 @@ Tempos sem unidade são em **ns** e contam a partir do tempo atual. Valores: `0`
 ## Limitações
 
 - Só VHDL: não há Verilog nem SystemVerilog.
+- A resolução da simulação é fixa em 1 fs: o GHDL usado não aceita outra (`--time-resolution`). O `vsim -t` e o diálogo Start Simulation mudam só a unidade padrão dos tempos digitados.
 - `force` só nas **entradas do Top**; `-cancel` e `-deposit` não são suportados.
 - Não há breakpoints, execução passo a passo, scripts `.do`/Tcl nem as janelas Dataflow, List, Memory e Schematic.
 - Só arquivos de onda `.vcd` (não `.ghw`).

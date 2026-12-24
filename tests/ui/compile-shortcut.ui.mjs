@@ -1,4 +1,4 @@
-/** Ctrl+B, the shortcut of Compile > Compile All, compiles the project: the Transcript reports it. */
+/** Ctrl+B, the shortcut of Compile > Compile Out-of-Date, compiles the project (all of it the first time): the Transcript reports it. */
 import { key, script, transcriptLines, waitFor, waitUntil } from './helpers.mjs'
 
 const FINISHED = `${transcriptLines()}.find((l) => l.includes('Compile finished'))`

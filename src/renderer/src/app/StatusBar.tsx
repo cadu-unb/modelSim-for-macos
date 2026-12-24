@@ -6,11 +6,13 @@ interface Props {
   busy: string | null
   diagnostics: Diagnostic[]
   top: string
+  /** architecture chosen for the top; absent = the one GHDL takes by default, not shown */
+  arch?: string
   std: Std
   ghdl: Pick<GhdlStatus, 'path' | 'version'>
 }
 
-export default function StatusBar({ busy, diagnostics, top, std, ghdl }: Props) {
+export default function StatusBar({ busy, diagnostics, top, arch, std, ghdl }: Props) {
   const errors = diagnostics.filter((d) => d.severity === 'error').length
   return (
     <footer className="statusbar">
@@ -21,7 +23,7 @@ export default function StatusBar({ busy, diagnostics, top, std, ghdl }: Props) 
           Errors: {errors} · Warnings: {diagnostics.length - errors}
         </span>
       )}
-      <span>Top: {top || '—'}</span>
+      <span>Top: {top ? top + (arch ? `(${arch})` : '') : '—'}</span>
       <span>{std === '08' ? 'VHDL-2008' : 'VHDL-93'}</span>
       <span className={ghdl.path ? '' : 'err'} title={ghdl.path ?? ''}>
         {ghdl.path ? ghdl.version ?? 'GHDL' : 'GHDL not found'}

@@ -25,11 +25,11 @@ Pedido: deixar a interface bonita, agradável e fluida no WSL; aproximar o app d
 | | [07](Bloco_03/Fase_07.md) | Salvar e carregar o formato da onda (`wave.do`) | aprovada com ressalvas | 03·01, 01·02 |
 | | [08](Bloco_03/Fase_08.md) | Exportar a onda como imagem | aprovada com ressalvas | 01·02 |
 | | [09](Bloco_03/Fase_09.md) | Pintura rápida de ondas grandes | aprovada com ressalvas | 03·01 |
-| 04 Janelas e comandos do ModelSim | [01](Bloco_04/Fase_01.md) | Abas laterais Project, Library e sim | pendente | nada |
-| | [02](Bloco_04/Fase_02.md) | Painel Objects com valores e tipo de cada sinal | pendente | 04·01 |
-| | [03](Bloco_04/Fase_03.md) | Compilar selecionado e compilar só o que mudou | pendente | 01·02 |
-| | [04](Bloco_04/Fase_04.md) | Roteiros `.do` e comandos `examine`, `quit -sim`, `wave zoom`, `echo` | pendente | nada |
-| | [05](Bloco_04/Fase_05.md) | Diálogo Start Simulation (biblioteca, unidade, arquitetura e unidade de tempo) | pendente | 02·03 |
+| 04 Janelas e comandos do ModelSim | [01](Bloco_04/Fase_01.md) | Abas laterais Project, Library e sim | aprovada com ressalvas | nada |
+| | [02](Bloco_04/Fase_02.md) | Painel Objects com valores e tipo de cada sinal | aprovada com ressalvas | 04·01 |
+| | [03](Bloco_04/Fase_03.md) | Compilar selecionado e compilar só o que mudou | aprovada com ressalvas | 01·02 |
+| | [04](Bloco_04/Fase_04.md) | Roteiros `.do` e comandos `examine`, `quit -sim`, `wave zoom`, `echo` | aprovada com ressalvas | nada |
+| | [05](Bloco_04/Fase_05.md) | Diálogo Start Simulation (biblioteca, unidade, arquitetura e unidade de tempo) | aprovada com ressalvas | 02·03 |
 | 05 Exportar para o vibesim | [01](Bloco_05/Fase_01.md) | Modelo de circuito e gravador do formato `.vsim` | pendente | nada |
 | | [02](Bloco_05/Fase_02.md) | Tradutor de VHDL estrutural e de fluxo de dados | pendente | 05·01 |
 | | [03](Bloco_05/Fase_03.md) | Registradores e aritmética básica no tradutor | pendente | 05·02 |

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { classifyFiles, defaultTop, entitiesForTop } from '@shared/vhdl/classify'
-import { scanUnits } from '@shared/vhdl/scan'
+import { instanceEntity, scanInstances, scanPorts, scanUnits } from '@shared/vhdl/scan'
 
 describe('scanUnits', () => {
   it('detects entities, ports and packages, ignoring comments', () => {
@@ -12,6 +12,7 @@ describe('scanUnits', () => {
     expect(scanUnits(src)).toEqual({
       entities: [{ name: 'foo', hasPorts: true, inputs: ['a'] }, { name: 'foo_tb', hasPorts: false, inputs: [] }],
       packages: ['my_pkg'],
+      architectures: [],
       instantiates: []
     })
   })
@@ -34,6 +35,78 @@ describe('scanUnits', () => {
       { name: 'gen', hasPorts: true, inputs: [] }
     ])
     expect(u.instantiates.sort()).toEqual(['contador10', 'estimulo', 'relogio'])
+  })
+
+  it('finds architectures with the entity they implement', () => {
+    expect(scanUnits('architecture rtl of counter is begin end rtl;').architectures).toEqual([{ name: 'rtl', entity: 'counter' }])
+    const two = `entity Counter is port ( clk : in bit ); end;
+      architecture RTL of Counter is begin end architecture rtl;
+      -- architecture fake of counter is
+      architecture behav of counter is begin end architecture;`
+    expect(scanUnits(two).architectures).toEqual([
+      { name: 'rtl', entity: 'counter' },
+      { name: 'behav', entity: 'counter' }
+    ])
+  })
+})
+
+describe('scanPorts', () => {
+  const src = `entity Counter is
+      generic ( N : integer := 4 );
+      port (clk, rst : in std_logic; q : out std_logic_vector(3 downto 0); d : std_logic);
+    end counter;
+    entity other is port ( a : inout bit; b : buffer bit := '0'; signal c : in bit ); end;`
+
+  it('gives each port its mode, an omitted mode being in', () => {
+    expect(scanPorts(src, 'counter')).toEqual([
+      { name: 'clk', mode: 'in' },
+      { name: 'rst', mode: 'in' },
+      { name: 'q', mode: 'out' },
+      { name: 'd', mode: 'in' }
+    ])
+    expect(scanPorts(src, 'OTHER')).toEqual([
+      { name: 'a', mode: 'inout' },
+      { name: 'b', mode: 'buffer' },
+      { name: 'c', mode: 'in' }
+    ])
+  })
+  it('gives nothing for an entity without ports or not declared in the text', () => {
+    expect(scanPorts('entity tb is end tb;', 'tb')).toEqual([])
+    expect(scanPorts(src, 'missing')).toEqual([])
+  })
+})
+
+describe('scanInstances', () => {
+  const tb = `entity tb is end;
+    architecture sim of tb is
+      signal clk : std_logic;
+    begin
+      dut : entity work.counter port map (clk => clk);
+      u1 : counter port map (clk => clk);
+      U2 : component Counter generic map (N => 4) port map (clk => clk);
+      -- fake : entity work.nothing port map (clk => clk);
+      stim : process begin wait; end process;
+    end;`
+
+  it('recognises entity and component instantiations with their labels', () => {
+    expect(scanInstances(tb)).toEqual([
+      { label: 'dut', entity: 'counter' },
+      { label: 'u1', entity: 'counter' },
+      { label: 'u2', entity: 'counter' }
+    ])
+  })
+  it('finds the entity of an instance path through the architectures of each parent', () => {
+    const mid = `entity counter is port ( clk : in bit ); end;
+      architecture rtl of counter is begin
+        inner : entity work.leaf port map (c => clk);
+      end;
+      architecture other of unrelated is begin
+        inner : entity work.wrong port map (c => clk);
+      end;`
+    expect(instanceEntity([mid, tb], 'tb', ['tb'])).toBe('tb')
+    expect(instanceEntity([mid, tb], 'tb', ['tb', 'dut'])).toBe('counter')
+    expect(instanceEntity([mid, tb], 'tb', ['tb', 'dut', 'inner'])).toBe('leaf')
+    expect(instanceEntity([mid, tb], 'tb', ['tb', 'gen(0)'])).toBeNull()
   })
 })
 
@@ -64,6 +137,16 @@ describe('classifyFiles', () => {
     expect(kind('pkg.vhd')).toBe('package')
     expect(kind('alu_tb.vhd')).toBe('testbench')
     expect(kind('broken.vhd')).toBe('design')
+  })
+  it('fills the packages and architectures of each file', () => {
+    const units = (rel: string) => {
+      const { packages, architectures } = files.find((f) => f.rel === rel)!
+      return { packages, architectures }
+    }
+    expect(units('top_modulo.vhd')).toEqual({ packages: [], architectures: [{ name: 'a', entity: 'top_modulo' }] })
+    expect(units('pkg.vhd')).toEqual({ packages: ['util'], architectures: [] })
+    expect(units('contador10.vhd')).toEqual({ packages: [], architectures: [] })
+    expect(units('broken.vhd')).toEqual({ packages: [], architectures: [] })
   })
   it('picks the default top and orders tops first', () => {
     expect(defaultTop(files)).toBe('top_modulo')

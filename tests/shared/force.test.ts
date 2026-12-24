@@ -16,6 +16,9 @@ describe('parseForce', () => {
   it('accepts a single value and default ns units', () => {
     expect(parseForce('reset 1', 0)).toEqual({ signal: 'reset', start: 0, pairs: [{ v: '1', t: 0 }], repeat: undefined })
     expect(parseForce('en 0, 1 20', 0)).toMatchObject({ pairs: [{ v: '0', t: 0 }, { v: '1', t: 20 * NS }] })
+    // times without unit follow the default unit given; explicit units stay
+    expect(parseForce('clk 0 0, 1 5 -repeat 10', 0, 'us')).toMatchObject({ pairs: [{ v: '0', t: 0 }, { v: '1', t: 5000 * NS }], repeat: 10000 * NS })
+    expect(parseForce('en 0, 1 20 ns', 0, 'ps')).toMatchObject({ pairs: [{ v: '0', t: 0 }, { v: '1', t: 20 * NS }] })
   })
   it('rejects bad input', () => {
     expect(typeof parseForce('clock', 0)).toBe('string')
